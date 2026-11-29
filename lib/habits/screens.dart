@@ -3,33 +3,17 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import 'ph.dart';
+import '../core/ph.dart';
+import '../core/theme.dart';
+import '../core/widgets.dart';
 
 import 'logic.dart';
-import 'main.dart';
+import 'tabs.dart';
 import 'store.dart';
 
 void openDetail(BuildContext context, int id) => Navigator.push(context, MaterialPageRoute(builder: (_) => Detail(id)));
 
 void openAdd(BuildContext context) => Navigator.push(context, MaterialPageRoute(builder: (_) => const AddHabit()));
-
-Widget topBar(BuildContext context, IconData icon, String title, [Widget? trailing]) => Padding(
-  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-  child: Row(
-    children: [
-      IconButton(
-        onPressed: () => Navigator.pop(context),
-        icon: Icon(icon, size: 18, color: accent),
-        constraints: const BoxConstraints.tightFor(width: 40, height: 40),
-      ),
-      const SizedBox(width: 8),
-      Expanded(
-        child: Text(title, style: ts(15, w: w5)),
-      ),
-      ?trailing,
-    ],
-  ),
-);
 
 class Detail extends StatelessWidget {
   const Detail(this.id, {super.key});

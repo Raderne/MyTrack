@@ -37,7 +37,7 @@ class WidgetResourcesTest {
 
     // Release shrinking deleted it, notification setup threw, and widgets never got data.
     @Test fun notificationIconSurvivesReleaseResourceShrinking() {
-        val icon = Regex("AndroidInitializationSettings\\('(\\w+)'\\)").find(File("../../lib/system.dart").readText())!!.groupValues[1]
+        val icon = Regex("AndroidInitializationSettings\\('(\\w+)'\\)").find(File("../../lib/core/system.dart").readText())!!.groupValues[1]
         assertTrue(icon, "@drawable/$icon" in res.resolve("raw/keep.xml").readText())
     }
 

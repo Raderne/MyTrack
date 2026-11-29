@@ -1,0 +1,18 @@
+{
+  "permissions": {
+    "deny": [
+      "Edit(/lib/habits/**)",
+      "Write(/lib/habits/**)",
+      "Edit(/test/habits/**)",
+      "Write(/test/habits/**)",
+      "Edit(/android/app/src/main/kotlin/com/mytrack/mytrack/Widgets.kt)",
+      "Write(/android/app/src/main/kotlin/com/mytrack/mytrack/Widgets.kt)",
+      "Edit(/android/app/src/main/res/layout/widget_*.xml)",
+      "Write(/android/app/src/main/res/layout/widget_*.xml)",
+      "Edit(/android/app/src/main/res/xml/widget_*_info.xml)",
+      "Write(/android/app/src/main/res/xml/widget_*_info.xml)",
+      "Edit(/tool/widget_previews.py)",
+      "Write(/tool/widget_previews.py)"
+    ]
+  }
+}

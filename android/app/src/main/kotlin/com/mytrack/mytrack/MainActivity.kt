@@ -9,7 +9,7 @@ import io.flutter.plugin.common.MethodChannel
 import java.io.File
 
 class MainActivity : FlutterActivity() {
-    // In-app updates (lib/update.dart): which APK fits this phone, where to save it, and handing it to the installer.
+    // In-app updates (lib/core/update.dart): which APK fits this phone, where to save it, and handing it to the installer.
     override fun configureFlutterEngine(engine: FlutterEngine) {
         super.configureFlutterEngine(engine)
         MethodChannel(engine.dartExecutor.binaryMessenger, "mytrack/update").setMethodCallHandler { call, result ->
@@ -27,6 +27,17 @@ class MainActivity : FlutterActivity() {
                 }
                 else -> result.notImplemented()
             }
+        }
+        // Desk Breaks reminder (lib/core/system.dart showOverLock): show over the lock screen and wake it, only while
+        // the reminder is open. Full-screen notifications launch us this way.
+        MethodChannel(engine.dartExecutor.binaryMessenger, "mytrack/lock").setMethodCallHandler { call, result ->
+            if (call.method != "showWhenLocked") return@setMethodCallHandler result.notImplemented()
+            val on = call.arguments as Boolean
+            if (Build.VERSION.SDK_INT >= 27) {
+                setShowWhenLocked(on)
+                setTurnScreenOn(on)
+            }
+            result.success(null)
         }
     }
 }

@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mytrack/logic.dart';
-import 'package:mytrack/main.dart';
-import 'package:mytrack/screens.dart';
-import 'package:mytrack/store.dart';
+import 'package:mytrack/habits/logic.dart';
+import 'package:mytrack/habits/tabs.dart';
+import 'package:mytrack/habits/screens.dart';
+import 'package:mytrack/habits/store.dart';
 
 // Renders every screen at phone size with in-memory habits (no DB) to catch layout errors.
 void main() {
@@ -24,7 +24,6 @@ void main() {
       const Detail(1),
       const AddHabit(),
       Result(store.view(1)!),
-      const Splash(),
     ]) {
       await t.pumpWidget(
         MaterialApp(
@@ -35,19 +34,6 @@ void main() {
       await t.pump(const Duration(seconds: 2));
       expect(t.takeException(), isNull, reason: '${w.runtimeType}');
     }
-  });
-
-  testWidgets('splash fills the screen under loose constraints', (t) async {
-    t.view.physicalSize = const Size(360, 760);
-    t.view.devicePixelRatio = 1;
-    // AnimatedSwitcher (as in Shell) centers its child with loose constraints.
-    await t.pumpWidget(
-      const MaterialApp(
-        home: AnimatedSwitcher(duration: Duration.zero, child: Splash()),
-      ),
-    );
-    expect(t.getSize(find.byType(Splash)), const Size(360, 760));
-    await t.pump(const Duration(seconds: 2));
   });
 
   testWidgets('log sheet fits with the keyboard open', (t) async {

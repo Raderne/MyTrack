@@ -2,10 +2,10 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mytrack/logic.dart';
-import 'package:mytrack/main.dart';
-import 'package:mytrack/store.dart';
-import 'package:mytrack/system.dart';
+import 'package:mytrack/habits/logic.dart';
+import 'package:mytrack/habits/tabs.dart';
+import 'package:mytrack/habits/store.dart';
+import 'package:mytrack/habits/system.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 // The real store on a throwaway SQLite file: changes must show on screen without leaving it.

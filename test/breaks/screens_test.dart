@@ -1,0 +1,115 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mytrack/breaks/logic.dart';
+import 'package:mytrack/breaks/screens.dart';
+import 'package:mytrack/breaks/store.dart';
+import 'package:mytrack/breaks/tabs.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+// Every Desk Breaks screen at phone size, on a throwaway database seeded with the default moves.
+void main() {
+  setUpAll(() {
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfi;
+  });
+
+  Future<void> settle(WidgetTester t) async {
+    for (var i = 0; i < 8; i++) {
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
+      await t.pump(const Duration(milliseconds: 300));
+    }
+  }
+
+  testWidgets('screens render', (t) async {
+    t.view.physicalSize = const Size(360, 760);
+    t.view.devicePixelRatio = 1;
+    await t.runAsync(() => desk.init(path: '${Directory.systemTemp.createTempSync('breaks').path}/t.db', tick: false));
+    expect(desk.moves.map((m) => m.name), defaultMoves.map((m) => m.name));
+    final at = DateTime.now().millisecondsSinceEpoch, ms = desk.moves.take(3).toList();
+    for (final w in [
+      const DeskTabs(),
+      const Moves(),
+      const Schedule(),
+      BreakRun(at, ms),
+      BreakRun(at, [desk.moves.last]), // timed hold
+      Reminder(at, ms),
+      MoveEdit(desk.moves.first),
+      const MoveEdit(null),
+    ]) {
+      await t.pumpWidget(
+        MaterialApp(
+          theme: ThemeData.dark(),
+          home: Scaffold(body: w),
+        ),
+      );
+      await t.pump(const Duration(seconds: 1));
+      expect(t.takeException(), isNull, reason: '${w.runtimeType}');
+    }
+    await t.pumpWidget(const SizedBox()); // drop BreakRun's timer
+  });
+
+  testWidgets('a finished break is logged and a new move saves', (t) async {
+    t.view.physicalSize = const Size(360, 760);
+    t.view.devicePixelRatio = 1;
+    await t.runAsync(() => desk.init(path: '${Directory.systemTemp.createTempSync('breaks').path}/t.db', tick: false));
+    final at = DateTime(2026, 11, 27, 9, 50).millisecondsSinceEpoch;
+    await t.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (c) =>
+              TextButton(onPressed: () => startBreak(c, at, desk.moves.take(2).toList()), child: const Text('go')),
+        ),
+      ),
+    );
+    await t.tap(find.text('go'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Done, next move'));
+    await t.pump();
+    await t.tap(find.text('Finish break'));
+    await settle(t);
+    expect(desk.log.single.at, at);
+    expect(desk.log.single.done, isTrue);
+
+    await t.pumpWidget(MaterialApp(key: UniqueKey(), home: const MoveEdit(null))); // fresh: no snackbar over Save
+    await t.enterText(find.byType(TextField).first, 'Wall sit');
+    await t.pump();
+    await t.tap(find.text('Time'));
+    await t.pump();
+    await t.tap(find.text('Save'));
+    await settle(t);
+    expect(desk.moves.last.name, 'Wall sit');
+    expect(desk.moves.last.amountText, '45 s');
+  });
+
+  testWidgets("moves keep the order you drag them into, also after upgrading a v1 database", (t) async {
+    final path = "${Directory.systemTemp.createTempSync("breaks").path}/t.db";
+    await t.runAsync(() async {
+      final v1 = await openDatabase(
+        path,
+        version: 1,
+        onCreate: (db, _) async {
+          await db.execute(
+            "CREATE TABLE moves(id INTEGER PRIMARY KEY, name TEXT NOT NULL, area TEXT NOT NULL, "
+            "timed INTEGER NOT NULL, amount INTEGER NOT NULL, how TEXT NOT NULL DEFAULT '', on_ INTEGER NOT NULL)",
+          );
+          await db.execute("CREATE TABLE breaks(at INTEGER PRIMARY KEY, done INTEGER NOT NULL, secs INTEGER NOT NULL)");
+          await db.execute("CREATE TABLE prefs(key TEXT PRIMARY KEY, value INTEGER NOT NULL)");
+          for (final n in ["A", "B", "C"]) {
+            await db.insert("moves", {"name": n, "area": "Core", "timed": 0, "amount": 5, "on_": 1});
+          }
+        },
+      );
+      await v1.close();
+      await desk.init(path: path, tick: false);
+      expect(desk.moves.map((m) => m.name), ["A", "B", "C"]);
+      await desk.reorder(0, 2); // A to the end
+      await desk.reorder(2, 0); // ...and back to the top
+      await desk.reorder(2, 1); // C between A and B
+      await desk.saveMove(const Move(name: "D", area: "Legs", amount: 30, timed: true));
+      await desk.init(path: path, tick: false); // reopen: the order was saved
+    });
+    expect(desk.moves.map((m) => m.name), ["A", "C", "B", "D"]);
+  });
+}

@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mytrack/logic.dart';
+import 'package:mytrack/habits/logic.dart';
 
 void main() {
   test('fmt', () {

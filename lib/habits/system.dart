@@ -1,4 +1,4 @@
-// Everything that leaves the app: scheduled notifications and home-screen widget data.
+// The Bad Habits module's outside effects: its notifications (ids in habitIds) and the home-screen widget data.
 import 'dart:convert';
 import 'dart:ui' show Color;
 
@@ -6,12 +6,10 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:home_widget/home_widget.dart';
 import 'package:timezone/timezone.dart' as tz;
 
-import 'logic.dart';
-import 'main.dart' show iconOf;
+import '../core/system.dart';
 
-final _notes = FlutterLocalNotificationsPlugin();
-AndroidFlutterLocalNotificationsPlugin? get _android =>
-    _notes.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+import 'logic.dart';
+import 'tabs.dart' show iconOf;
 
 const _details = NotificationDetails(
   android: AndroidNotificationDetails(
@@ -22,29 +20,7 @@ const _details = NotificationDetails(
   ),
 );
 
-var _ready = false;
-
 const _widgets = ['RingWidget', 'StreakWidget', 'QuickWidget', 'ListWidget'];
-
-/// [onOpen] gets `mytrack://open?id=N` or `mytrack://log?id=N` from a tapped notification or widget.
-Future<void> initSystem(void Function(Uri) onOpen) async {
-  void open(String? s) {
-    if (s != null) onOpen(Uri.parse(s));
-  }
-
-  await _notes.initialize(
-    settings: const InitializationSettings(android: AndroidInitializationSettings('ic_notification')),
-    onDidReceiveNotificationResponse: (r) => open(r.payload),
-  );
-  final launch = await _notes.getNotificationAppLaunchDetails();
-  if (launch?.didNotificationLaunchApp ?? false) open(launch!.notificationResponse?.payload);
-
-  HomeWidget.widgetClicked.listen((u) => open(u?.toString()));
-  open((await HomeWidget.initiallyLaunchedFromHomeWidget())?.toString());
-
-  await _android?.requestNotificationsPermission();
-  _ready = true;
-}
 
 /// What the home-screen widgets render (read by android/.../Widgets.kt).
 Map<String, Object?> widgetState(List<HabitView> views, Map<String, bool> prefs) => {
@@ -63,7 +39,7 @@ Map<String, Object?> widgetState(List<HabitView> views, Map<String, bool> prefs)
   ],
 };
 
-/// Rebuilds every scheduled notification and pushes fresh state to the widgets.
+/// Rebuilds every habit notification and pushes fresh state to the widgets.
 /// Called after any change, so nothing here has to be incremental.
 Future<void> syncSystem(List<Habit> habits, Map<String, bool> prefs) async {
   final now = DateTime.now().millisecondsSinceEpoch;
@@ -76,10 +52,10 @@ Future<void> syncSystem(List<Habit> habits, Map<String, bool> prefs) async {
   }
 
   // Widgets don't depend on notifications: if initSystem failed they still get data.
-  if (!_ready) return; // initSystem's caller syncs once it's done
-  await _notes.cancelAll();
-  final exact = await _android?.canScheduleExactNotifications() ?? false;
-  Future<void> at(int id, int when, String title, String body, int habitId) => _notes.zonedSchedule(
+  if (!systemReady) return; // initSystem's caller syncs once it's done
+  await cancelRange(habitIds);
+  final exact = await android?.canScheduleExactNotifications() ?? false;
+  Future<void> at(int id, int when, String title, String body, int habitId) => notes.zonedSchedule(
     id: id,
     scheduledDate: tz.TZDateTime.fromMillisecondsSinceEpoch(tz.UTC, when),
     notificationDetails: _details,

@@ -118,7 +118,7 @@ jobs:
           EOF
 
       # One APK per CPU architecture instead of a universal one; the app downloads the one matching the phone
-      # (lib/update.dart pickApk relies on the "-<abi>.apk" suffix).
+      # (lib/core/update.dart pickApk relies on the "-<abi>.apk" suffix).
       - name: Build
         run: |
           flutter build apk --release --split-per-abi

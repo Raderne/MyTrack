@@ -4,6 +4,22 @@ import 'package:flutter/widgets.dart';
 // extends IconData, which is final in current Flutter.
 class Ph {
   static const arrowsClockwise = IconData(0xe094, fontFamily: 'Phosphor');
+  static const alarm = IconData(0xe006, fontFamily: 'Phosphor');
+  static const barbell = IconData(0xe0b6, fontFamily: 'Phosphor');
+  static const bell = IconData(0xe0ce, fontFamily: 'Phosphor');
+  static const calendarBlank = IconData(0xe10a, fontFamily: 'Phosphor');
+  static const caretDown = IconData(0xe136, fontFamily: 'Phosphor');
+  static const caretRight = IconData(0xe13a, fontFamily: 'Phosphor');
+  static const check = IconData(0xe182, fontFamily: 'Phosphor');
+  static const clock = IconData(0xe19a, fontFamily: 'Phosphor');
+  static const minus = IconData(0xe32a, fontFamily: 'Phosphor');
+  static const pause = IconData(0xe39e, fontFamily: 'Phosphor');
+  static const pencilSimple = IconData(0xe3b4, fontFamily: 'Phosphor');
+  static const personSimple = IconData(0xe72e, fontFamily: 'Phosphor');
+  static const personSimpleTaiChi = IconData(0xed5c, fontFamily: 'Phosphor');
+  static const play = IconData(0xe3d0, fontFamily: 'Phosphor');
+  static const shuffle = IconData(0xe422, fontFamily: 'Phosphor');
+  static const timer = IconData(0xe492, fontFamily: 'Phosphor');
   static const trash = IconData(0xe4a6, fontFamily: 'Phosphor');
   static const caretLeft = IconData(0xe138, fontFamily: 'Phosphor');
   static const chartBar = IconData(0xe150, fontFamily: 'Phosphor');
@@ -32,6 +48,9 @@ class Ph {
 
 class PhFill {
   static const chartBar = IconData(0xe150, fontFamily: 'PhosphorFill');
+  static const calendarBlank = IconData(0xe10a, fontFamily: 'PhosphorFill');
+  static const clock = IconData(0xe19a, fontFamily: 'PhosphorFill');
+  static const personSimple = IconData(0xe72e, fontFamily: 'PhosphorFill');
   static const flame = IconData(0xe624, fontFamily: 'PhosphorFill');
   static const gearSix = IconData(0xe272, fontFamily: 'PhosphorFill');
   static const listChecks = IconData(0xeadc, fontFamily: 'PhosphorFill');

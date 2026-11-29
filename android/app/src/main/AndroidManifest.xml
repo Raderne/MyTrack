@@ -8,6 +8,8 @@
          SCHEDULE_EXACT_ALARM covers Android 12, where USE_EXACT_ALARM doesn't exist yet. -->
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
+    <!-- Desk Breaks: the alarm-style reminder that opens over the lock screen (granted by default outside Google Play) -->
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <application
         android:label="MyTrack"
         android:name="${applicationName}"

@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mytrack/update.dart';
+import 'package:mytrack/core/update.dart';
 
 void main() {
   test('isNewer', () {

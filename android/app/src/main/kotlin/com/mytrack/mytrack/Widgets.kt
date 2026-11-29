@@ -25,9 +25,9 @@ import org.json.JSONObject
 import kotlin.math.max
 import kotlin.math.min
 
-// Home-screen widgets (design 1b, 1c). The app writes a JSON snapshot via home_widget (lib/system.dart);
+// Home-screen widgets (design 1b, 1c). The app writes a JSON snapshot via home_widget (lib/habits/system.dart);
 // these providers render it and refresh themselves once a minute while any widget exists.
-// The interval rule and formatting mirror lib/logic.dart.
+// The interval rule and formatting mirror lib/habits/logic.dart.
 
 private const val HOUR = 3_600_000L
 private const val MINUTE = 60_000L

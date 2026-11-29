@@ -2,8 +2,17 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-MyTrack is a bad-habit interval tracker: every gap between slips must be longer than the bar before it, or it's a fail.
-Flutter + SQLite (`sqflite`), **Android only**. Design source: `bad-habits-tracking-app/project/Bad Habits.dc.html` (not in the repo).
+MyTrack is a set of self-tracking modules in one app. Flutter + SQLite (`sqflite`), **Android only**.
+
+- **Bad Habits** (`lib/habits/`, done, **FROZEN**): interval tracker — every gap between slips must be longer than the bar before it, or it's a fail. Design source: `bad-habits-tracking-app/project/Bad Habits.dc.html` (not in the repo).
+- **Desk Breaks** (`lib/breaks/`): timed reminders to stand up and stretch for people who sit at a desk. Design: claude.ai artifact "MyTrack Desk Breaks" (https://claude.ai/artifact/8vGw1LFdTXcRuhSGpLGTR6).
+- Module 3: details to come.
+
+## Frozen modules — read before editing
+
+`lib/habits/`, `test/habits/`, `android/.../Widgets.kt` (+ its `res/layout/widget_*.xml`, `res/xml/widget_*_info.xml`) and `tool/widget_previews.py` are the finished Bad Habits module. **Do not edit them** unless the user explicitly asks for a change to Bad Habits in that request; `.claude/settings.json` denies Claude edits there, so such a change means the user lifts that rule first. Baseline: git tag `habits-v1` (`git diff habits-v1 -- lib/habits` shows any drift).
+
+New work goes in a new `lib/<module>/` folder plus one line in `modules` (`main.dart`). If a new module seems to need a change inside a frozen one, the shared piece belongs in `lib/core/` instead — stop and ask rather than reaching in.
 
 ## Commands
 
@@ -11,33 +20,55 @@ Flutter + SQLite (`sqflite`), **Android only**. Design source: `bad-habits-track
 flutter run
 flutter analyze                                  # CI runs this; must be clean
 flutter test                                     # CI runs this
-flutter test test/logic_test.dart                # one file
+flutter test test/habits/logic_test.dart         # one file
 flutter test --plain-name "screens render"       # one test by name
 cd android && ./gradlew :app:testDebugUnitTest   # Kotlin widget tests (WidgetsTest.kt)
 ```
 
 ## Architecture
 
-Flat `lib/`, no state-management package. Data flows one way:
+No state-management package. `lib/main.dart` is the shell: `main()`, `Shell` (splash → the current module's home; `current` is remembered in a `last_module` file next to the databases), `showSwitcher`, `Splash`/`AppMark`, the `modules` list, and `openUri`, which offers each `mytrack://…` deep link to every module's `open` until one takes it, then switches to that module.
+
+### `lib/core/` — shared by all modules
+
+- `module.dart` — the `Module` contract (`name`, `init`, `sync`, `home`, `open`, optional `icon`/`status` for the switcher) and `openSwitcher`, which the shell sets. The shell knows modules only through it.
+- `theme.dart` (Nocturne color tokens, `ts`), `widgets.dart` (`Card2`, `Bar`, `FadeRule`, `Pill`, `Primary`, `Toggle`, `pageTitle`, `page`, `topBar`), `ph.dart` (Phosphor codepoints; fonts in `assets/fonts`).
+- `system.dart` — the one notification plugin, `initSystem` (notification + home-widget deep links), `systemReady`, and per-module notification id ranges (`habitIds`, `breakIds`, …), and `showOverLock`. A module clears only its own range with `cancelRange`, so its resync never wipes another module's reminders. New modules add a range here.
+- `update.dart` — self-updater: checks GitHub `Raderne/MyTrack` latest release and offers its `.apk` (no Play Store); `showUpdate` dialog.
+
+### `lib/habits/` — Bad Habits (frozen)
+
+Entry point `habits.dart` (`habitsModule`). Data flows one way:
 
 - `logic.dart` — pure interval rules, no Flutter imports. `Habit.slips` is a list of epoch ms where **the first entry is when the clock started and every later entry is a slip**. `HabitView(habit, now, best:)` derives intervals, bars, outcomes, streak, target. `best` = beat the longest interval so far; otherwise beat the previous one (the `beatBest` pref).
-- `store.dart` — global `store` singleton (`ChangeNotifier`) over SQLite (`habits`, `slips`, `prefs` tables; slips cascade on habit delete). Every mutation re-reads everything via `_load()`, then calls `sync()`. A 1-second timer updates `now` and notifies, so all clocks redraw. `init(path:, tick: false)` is the test hook.
-- `system.dart` — everything leaving the app. `syncSystem` is non-incremental: it cancels and reschedules **all** notifications and pushes a JSON snapshot to the home widgets on every change. It no-ops until `initSystem` has run.
-- `main.dart` — theme color constants, icon map (`iconOf`), shared widgets, `Shell` (splash → `Tabs`), Home/Stats/Settings tabs, and `openUri` which routes `mytrack://open?id=N` / `mytrack://log?id=N` deep links from notifications and widgets. `screens.dart` holds Detail, slip logging, Result, AddHabit.
-- `update.dart` — self-updater: checks GitHub `Raderne/MyTrack` latest release and offers its `.apk` (no Play Store).
-- `ph.dart` — Phosphor icon codepoints (fonts in `assets/fonts`).
+- `store.dart` — global `store` singleton (`ChangeNotifier`) over SQLite file `mytrack.db` (`habits`, `slips`, `prefs` tables; slips cascade on habit delete). Other modules use their own database file, never this one. Every mutation re-reads everything via `_load()`, then calls `sync()`. A 1-second timer updates `now` and notifies, so all clocks redraw. `init(path:, tick: false)` is the test hook.
+- `system.dart` — the module's outside effects. `syncSystem` is non-incremental: it cancels and reschedules **all habit** notifications (`habitIds` range) and pushes a JSON snapshot to the home widgets on every change. Notifications no-op until `systemReady`.
+- `tabs.dart` — `Tabs` (Habits/Stats/Settings bottom nav), Home, Stats, Settings, icon map (`iconOf`), Dr. Layla (`Doctor`). `screens.dart` holds Detail, slip logging, Result, AddHabit.
+- `habits.dart` — handles `mytrack://open?id=N` / `mytrack://log?id=N` from habit notifications and widgets.
+
+### `lib/breaks/` — Desk Breaks
+
+Entry point `breaks.dart` (`breaksModule`); same one-way shape as habits.
+
+- `logic.dart` — pure. `Sched.slotsOn(day)`: a break every `every` min **after** work starts and again after lunch (9:00 start → first break 9:50), never inside lunch or after work. `movesFor(moves, day, i, n)` walks the in-rotation moves deterministically and returns each break's picks in the user's order, so a reminder and its break screen agree without storing picks. `DayView` gives today's slots (done/skipped/missed after 30 min/next/later), tallies and streak (work days with ≥1 break).
+- `store.dart` — `desk` singleton over its own `breaks.db` (`moves` ordered by `pos`, the user's drag order; `breaks` keyed by slot time; int `prefs`). Seeds the 5 default moves on create; v2 added `pos`.
+- `system.dart` — `syncBreaks` cancels `breakIds` and schedules the next 8 days of unlogged, unpaused slots (+5 min follow-ups, a pending snooze), capped at 150. Absolute UTC times, so no tz setup. Opening the app rolls the window forward.
+- `tabs.dart` (Today/Moves/Schedule), `screens.dart` (BreakRun, Reminder, MoveEdit). The date line on Today opens the module switcher.
+- Links: `mytrack://break?at=<slot ms>[&action=start|snooze|done]` (`initSystem` appends `action` for notification buttons). No action → the full-screen `Reminder`, which calls `showOverLock` (MainActivity `mytrack/lock` channel) only while it's open.
 
 ### Dart ↔ Kotlin duplication
 
-`android/app/src/main/kotlin/com/mytrack/mytrack/Widgets.kt` renders four home-screen widgets (Ring, Streak, Quick, List) from the JSON written by `widgetState()` in `system.dart`, and refreshes itself each minute. It **re-implements the interval/status/format logic from `logic.dart`** and hardcodes colors and icon codepoints. Changing rules, copy, the JSON shape, colors, or widget class names must be mirrored on both sides (`_widgets` list in `system.dart` names the providers).
+`android/app/src/main/kotlin/com/mytrack/mytrack/Widgets.kt` renders four home-screen widgets (Ring, Streak, Quick, List) from the JSON written by `widgetState()` in `habits/system.dart`, and refreshes itself each minute. It **re-implements the interval/status/format logic from `habits/logic.dart`** and hardcodes colors and icon codepoints. Changing rules, copy, the JSON shape, colors, or widget class names must be mirrored on both sides (`_widgets` list in `habits/system.dart` names the providers). Never rename the widget classes: Android drops widgets users already placed.
 
 Widget-picker preview PNGs are regenerated with `tool/widget_previews.py` (see its header; needs the design bundle and Chrome).
 
 ## Tests
 
-- `logic_test.dart` / `update_test.dart` — pure logic.
-- `screens_test.dart` — sets `store.habits` in memory (no DB) and pumps every screen at 360×760 to catch layout overflows.
-- `live_update_test.dart` — real store on a temp SQLite file via `sqflite_common_ffi`; DB IO must run inside `t.runAsync`.
+Tests mirror `lib/`: `test/app_test.dart` (shell), `test/core/`, `test/habits/`, `test/breaks/` (logic, plus every screen on a temp `breaks.db`).
+
+- `habits/logic_test.dart` / `core/update_test.dart` — pure logic.
+- `habits/screens_test.dart` — sets `store.habits` in memory (no DB) and pumps every screen at 360×760 to catch layout overflows.
+- `habits/live_update_test.dart` — real store on a temp SQLite file via `sqflite_common_ffi`; DB IO must run inside `t.runAsync`.
 
 ## Releases
 

@@ -5,7 +5,7 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class WidgetsTest {
-    // What lib/system.dart's widgetState() sends after "Smoking" (id 1) was deleted.
+    // What lib/habits/system.dart's widgetState() sends after "Smoking" (id 1) was deleted.
     private val afterDelete = """{"seconds":true,"habits":[
         {"id":2,"name":"Sugar","icon":59082,"last":0,"target":null,"base":0,"label":"Best"}]}"""
 
