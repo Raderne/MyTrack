@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12+: what Android's own backup (Google account, nightly) and phone-to-phone transfer carry.
+     The databases (mytrack.db, breaks.db, backup_state.json / undo.json next to them) and the home-widget
+     shared prefs. Everything else (fonts cache, downloaded update APKs) can be rebuilt. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <include domain="database" path="." />
+        <include domain="sharedpref" path="." />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="database" path="." />
+        <include domain="sharedpref" path="." />
+    </device-transfer>
+</data-extraction-rules>

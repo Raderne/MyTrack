@@ -24,6 +24,13 @@ final Module breaksModule = Module(
   }),
   stats: breaksStats,
   settings: breaksSettings,
+  backup: BackupHooks(
+    key: 'breaks',
+    save: desk.toBackup,
+    check: Desk.checkBackup,
+    restore: desk.fromBackup,
+    describe: Desk.describeBackup,
+  ),
   open: (context, u) {
     // mytrack://break?at=<slot ms>[&action=start|snooze|done] — from break reminders and their buttons.
     final at = int.tryParse(u.queryParameters['at'] ?? '');

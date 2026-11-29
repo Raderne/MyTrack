@@ -4,6 +4,12 @@ import 'package:flutter/widgets.dart';
 // extends IconData, which is final in current Flutter.
 class Ph {
   static const arrowsClockwise = IconData(0xe094, fontFamily: 'Phosphor');
+  static const arrowCounterClockwise = IconData(0xe038, fontFamily: 'Phosphor');
+  static const downloadSimple = IconData(0xe20c, fontFamily: 'Phosphor');
+  static const fileText = IconData(0xe23a, fontFamily: 'Phosphor');
+  static const fileX = IconData(0xe23c, fontFamily: 'Phosphor');
+  static const lock = IconData(0xe2fa, fontFamily: 'Phosphor');
+  static const uploadSimple = IconData(0xe4c0, fontFamily: 'Phosphor');
   static const alarm = IconData(0xe006, fontFamily: 'Phosphor');
   static const barbell = IconData(0xe0b6, fontFamily: 'Phosphor');
   static const bell = IconData(0xe0ce, fontFamily: 'Phosphor');

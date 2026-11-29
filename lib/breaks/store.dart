@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
+import '../core/backup.dart';
 import 'logic.dart';
 import 'system.dart';
 
@@ -16,7 +17,8 @@ class Desk extends ChangeNotifier {
 
   /// Every setting is an int. Times are minutes after midnight, [Sched.days] a weekday bitmask, flags 0/1;
   /// `pausedUntil`/`snoozeAt` are epoch ms (0 = none) and `snoozeSlot` the break a snooze belongs to.
-  final prefs = <String, int>{
+  final prefs = {...defaults};
+  static const defaults = <String, int>{
     'every': 50,
     'days': 0x1F,
     'start': 9 * 60,
@@ -31,6 +33,9 @@ class Desk extends ChangeNotifier {
     'snoozeAt': 0,
     'snoozeSlot': 0,
   };
+
+  /// Prefs about this moment, not the person's setup: never backed up, reset by a restore.
+  static const _momentary = {'pausedUntil', 'snoozeAt', 'snoozeSlot'};
 
   bool ticking = false;
 
@@ -151,6 +156,98 @@ class Desk extends ChangeNotifier {
 
   Future<void> deleteMove(int id) async {
     await _db.delete('moves', where: 'id = ?', whereArgs: [id]);
+    await _load();
+  }
+
+  // ——— backup (core/backup.dart): section `breaks`, version 1 ———
+  // {"version": 1, "moves": [{"name", "area", "timed", "amount", "how", "on"}] in the user's order,
+  //  "breaks": [{"at", "done", "secs"}], "prefs": {key: int}}
+
+  Future<Map<String, Object?>> toBackup() async => {
+    'version': 1,
+    'moves': [
+      for (final m in moves)
+        {'name': m.name, 'area': m.area, 'timed': m.timed, 'amount': m.amount, 'how': m.how, 'on': m.on},
+    ],
+    'breaks': [
+      for (final b in log) {'at': b.at, 'done': b.done, 'secs': b.secs},
+    ],
+    'prefs': {
+      for (final e in prefs.entries)
+        if (!_momentary.contains(e.key)) e.key: e.value,
+    },
+  };
+
+  static void checkBackup(Map<String, Object?> s) {
+    checkVersion(s, 1);
+    if (s case {'moves': final List ms, 'breaks': final List bs, 'prefs': final Map ps}) {
+      for (final m in ms) {
+        if (m case {
+          'name': String _,
+          'area': String _,
+          'timed': bool _,
+          'amount': int _,
+          'how': String _,
+          'on': bool _,
+        }) {
+          continue;
+        }
+        throw const FormatException('move');
+      }
+      for (final b in bs) {
+        if (b case {'at': int _, 'done': bool _, 'secs': int _}) continue;
+        throw const FormatException('break');
+      }
+      if (ps.values.every((v) => v is int)) return;
+    }
+    throw const FormatException('breaks section');
+  }
+
+  static String describeBackup(Map<String, Object?> s) {
+    final ms = (s['moves'] as List).length, bs = (s['breaks'] as List).where((b) => (b as Map)['done'] == true).length;
+    return '$ms move${ms == 1 ? '' : 's'} · $bs break${bs == 1 ? '' : 's'}';
+  }
+
+  /// Replaces every move, logged break and setting with a section [checkBackup] passed.
+  Future<void> fromBackup(Map<String, Object?> s) async {
+    final kept = {
+      for (final e in (s['prefs'] as Map).entries)
+        if (defaults.containsKey(e.key) && !_momentary.contains(e.key)) e.key as String: e.value as int,
+    };
+    await _db.transaction((tx) async {
+      await tx.delete('moves');
+      await tx.delete('breaks');
+      await tx.delete('prefs');
+      for (final (i, m) in (s['moves'] as List).cast<Map<String, Object?>>().indexed) {
+        await tx.insert('moves', {
+          ..._row(
+            Move(
+              name: m['name'] as String,
+              area: m['area'] as String,
+              timed: m['timed'] as bool,
+              amount: m['amount'] as int,
+              how: m['how'] as String,
+              on: m['on'] as bool,
+            ),
+          ),
+          'pos': i,
+        });
+      }
+      for (final b in (s['breaks'] as List).cast<Map<String, Object?>>()) {
+        await tx.insert('breaks', {
+          'at': b['at'],
+          'done': b['done'] == true ? 1 : 0,
+          'secs': b['secs'],
+        }, conflictAlgorithm: ConflictAlgorithm.replace);
+      }
+      for (final e in kept.entries) {
+        await tx.insert('prefs', {'key': e.key, 'value': e.value});
+      }
+    });
+    prefs
+      ..clear()
+      ..addAll(defaults)
+      ..addAll(kept);
     await _load();
   }
 

@@ -21,6 +21,13 @@ final Module habitsModule = Module(
   today: (context) => [for (final w in habitsToday(context, () => showModule(habitsModule))) (TodayRank.main, w)],
   stats: (context) => [PassRate(onTap: () => openStats(context))],
   settings: habitSettings,
+  backup: BackupHooks(
+    key: 'habits',
+    save: store.toBackup,
+    check: Store.checkBackup,
+    restore: store.fromBackup,
+    describe: Store.describeBackup,
+  ),
   open: (context, u) {
     // mytrack://open?id=N, mytrack://log?id=N — from habit notifications and the home-screen widgets.
     final id = int.tryParse(u.queryParameters['id'] ?? '');

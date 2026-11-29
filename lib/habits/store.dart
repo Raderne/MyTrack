@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
+import '../core/backup.dart';
 import 'logic.dart';
 import 'system.dart';
 
@@ -106,6 +107,88 @@ class Store extends ChangeNotifier {
       await tx.delete('slips');
       for (final h in habits) {
         await tx.insert('slips', {'habit_id': h.id, 'at': at});
+      }
+    });
+    await _load();
+  }
+
+  // ——— backup (core/backup.dart): section `habits`, version 1 ———
+  // {"version": 1, "habits": [{"name", "icon", "slips": [{"at", "triggers": [..], "note"}]}], "prefs": {key: bool}}
+  // The first slip of each habit is when its clock started, as in [Habit.slips].
+
+  Future<Map<String, Object?>> toBackup() async {
+    final rows = await _db.query('slips', orderBy: 'habit_id, at');
+    return {
+      'version': 1,
+      'habits': [
+        for (final h in habits)
+          {
+            'name': h.name,
+            'icon': h.icon,
+            'slips': [
+              for (final r in rows.where((r) => r['habit_id'] == h.id))
+                {
+                  'at': r['at'],
+                  'triggers': [
+                    for (final t in (r['triggers'] as String).split(';'))
+                      if (t.isNotEmpty) t,
+                  ],
+                  'note': r['note'],
+                },
+            ],
+          },
+      ],
+      'prefs': {...prefs},
+    };
+  }
+
+  static void checkBackup(Map<String, Object?> s) {
+    checkVersion(s, 1);
+    if (s case {'habits': final List hs, 'prefs': final Map ps}) {
+      for (final h in hs) {
+        if (h case {'name': String _, 'icon': String _, 'slips': final List sl} when sl.isNotEmpty) {
+          for (final x in sl) {
+            if (x case {'at': int _, 'triggers': final List t, 'note': String _} when t.every((e) => e is String)) {
+              continue;
+            }
+            throw const FormatException('slip');
+          }
+        } else {
+          throw const FormatException('habit');
+        }
+      }
+      if (ps.values.every((v) => v is bool)) return;
+    }
+    throw const FormatException('habits section');
+  }
+
+  static String describeBackup(Map<String, Object?> s) {
+    final hs = s['habits'] as List;
+    final slips = hs.fold(0, (n, h) => n + ((h as Map)['slips'] as List).length - 1);
+    return '${hs.length} habit${hs.length == 1 ? '' : 's'} · $slips slip${slips == 1 ? '' : 's'}';
+  }
+
+  /// Replaces every habit, slip and pref with a section [checkBackup] passed.
+  Future<void> fromBackup(Map<String, Object?> s) async {
+    await _db.transaction((tx) async {
+      await tx.delete('slips');
+      await tx.delete('habits');
+      await tx.delete('prefs');
+      for (final h in (s['habits'] as List).cast<Map<String, Object?>>()) {
+        final id = await tx.insert('habits', {'name': h['name'], 'icon': h['icon']});
+        for (final x in (h['slips'] as List).cast<Map<String, Object?>>()) {
+          await tx.insert('slips', {
+            'habit_id': id,
+            'at': x['at'],
+            'triggers': (x['triggers'] as List).join(';'),
+            'note': x['note'],
+          });
+        }
+      }
+      for (final e in (s['prefs'] as Map).entries) {
+        if (prefs.containsKey(e.key)) {
+          await tx.insert('prefs', {'key': e.key, 'value': e.value == true ? 1 : 0});
+        }
       }
     });
     await _load();

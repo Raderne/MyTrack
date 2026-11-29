@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import 'breaks/breaks.dart';
+import 'core/backup.dart';
 import 'core/format.dart';
 import 'core/module.dart';
 import 'core/ph.dart';
@@ -56,7 +57,11 @@ class _ShellState extends State<Shell> {
   void initState() {
     super.initState();
     // Splash stays up for its full 1.8s and until every module has loaded its data.
-    Future.wait([for (final m in modules) m.init(), Future.delayed(const Duration(milliseconds: 1800))]).then((_) {
+    Future.wait([
+      for (final m in modules) m.init(),
+      initBackup(),
+      Future.delayed(const Duration(milliseconds: 1800)),
+    ]).then((_) {
       setState(() => splash = false);
       initSystem(openUri).then((_) {
         for (final m in modules) {
@@ -124,7 +129,14 @@ class _AppShellState extends State<AppShell> {
     ];
     return ListenableBuilder(
       // Every module's store ticks or changes here, so whichever tab is up stays live.
-      listenable: Listenable.merge([tab, for (final m in modules) m.store, appVersion, updateStatus]),
+      listenable: Listenable.merge([
+        tab,
+        for (final m in modules) m.store,
+        appVersion,
+        updateStatus,
+        lastBackup,
+        undoUntil,
+      ]),
       builder: (context, _) {
         final i = tab.value;
         return Scaffold(
@@ -200,6 +212,8 @@ class _AppShellState extends State<AppShell> {
       if (m.stats != null) ...[groupLabel(m.name), ...m.stats!(context)],
     for (final m in modules)
       if (m.settings != null) ...[groupLabel('${m.name} settings'), ...m.settings!(context)],
+    groupLabel('Backup'),
+    ...backupSection(context, modules),
     groupLabel('App'),
     Card2(
       pad: const EdgeInsets.symmetric(horizontal: 14),

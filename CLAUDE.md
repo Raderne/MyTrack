@@ -35,6 +35,7 @@ No state-management package. One app, not separate modules to switch between (de
 - `theme.dart` (Nocturne color tokens, `ts`), `widgets.dart` (`Card2`, `Bar`, `FadeRule`, `Pill`, `Primary`, `Toggle`, `pageTitle`, `page`, `topBar`, `sectionHead`, `groupLabel`), `format.dart` (`dayLabel`), `ph.dart` (Phosphor codepoints; fonts in `assets/fonts`).
 - `system.dart` — the one notification plugin, `initSystem` (notification + home-widget deep links), `systemReady`, and per-module notification id ranges (`habitIds`, `breakIds`, …), and `showOverLock`. A module clears only its own range with `cancelRange`, so its resync never wipes another module's reminders. New modules add a range here.
 - `update.dart` — self-updater: checks GitHub `Raderne/MyTrack` latest release and offers its `.apk` (no Play Store); `showUpdate` dialog.
+- `backup.dart` — backup files: one JSON envelope (`app`, `format`, `exportedAt`, `appVersion`, `modules.<key>`), each module owning its section through `Module.backup` (`BackupHooks`: `save`, `check`, `restore`, `describe`; sections carry their own `version`). `readBackup` checks every section before anything is written (`BackupError` explains refusals). `applyRestore` sets all current data aside in `undo.json` for 7 days (`undoRestore`). State (`lastBackup`, `undoUntil`) lives in `backup_state.json` next to the databases. Also the You › Backup section, the save sheet, `RestorePage`, `RefusedPage`. Android Auto Backup is explicit in `res/xml/backup_rules*.xml` (databases + shared prefs).
 
 ### `lib/habits/` — Bad Habits (frozen)
 

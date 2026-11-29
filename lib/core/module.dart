@@ -20,6 +20,7 @@ class Module {
     this.today,
     this.stats,
     this.settings,
+    this.backup,
   });
 
   /// [name] heads its sections on You ("Bad habits"); [tab] labels its bottom-bar tab ("Habits").
@@ -44,6 +45,35 @@ class Module {
   /// Its pieces of the Today feed, its stats and its settings on You (each a list of page children).
   final List<(TodayRank, Widget)> Function(BuildContext context)? today;
   final List<Widget> Function(BuildContext context)? stats, settings;
+
+  /// How the module's data goes into a backup file and comes back (core/backup.dart). Null: not backed up.
+  final BackupHooks? backup;
+}
+
+/// One module's part of a backup file: a JSON map under `modules.<key>`, carrying its own `version`.
+class BackupHooks {
+  const BackupHooks({
+    required this.key,
+    required this.save,
+    required this.check,
+    required this.restore,
+    required this.describe,
+  });
+
+  /// The section's name in the file. Never change it, or old backups stop restoring.
+  final String key;
+
+  /// Everything the module stores, as JSON-ready values.
+  final Future<Map<String, Object?>> Function() save;
+
+  /// Throws if [restore] couldn't take this section; runs on every section before anything is written.
+  final void Function(Map<String, Object?> section) check;
+
+  /// Replaces all of the module's data with a section [check] passed.
+  final Future<void> Function(Map<String, Object?> section) restore;
+
+  /// "3 habits · 142 slips"
+  final String Function(Map<String, Object?> section) describe;
 }
 
 /// Brings [m]'s tab to the front. The shell sets it; a module's Today piece uses it to link to its tab.
