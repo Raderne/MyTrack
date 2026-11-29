@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mytrack/core/widgets.dart';
 import 'package:mytrack/habits/logic.dart';
 import 'package:mytrack/habits/tabs.dart';
 import 'package:mytrack/habits/store.dart';
@@ -22,6 +23,13 @@ void main() {
     }
   });
 
+  /// A habits screen kept live by the store, as the app shell keeps it.
+  Widget live(Widget Function(BuildContext) b) => MaterialApp(
+    home: Scaffold(
+      body: ListenableBuilder(listenable: store, builder: (c, _) => b(c)),
+    ),
+  );
+
   /// Taps, then alternates real time (for the store's database IO) with frames until it all lands.
   Future<void> tapAndSave(WidgetTester t, Finder f) async {
     await t.tap(f);
@@ -34,9 +42,7 @@ void main() {
   testWidgets('a settings toggle flips on screen right away', (t) async {
     final semantics = t.ensureSemantics();
     await freshStore(t);
-    await t.pumpWidget(const MaterialApp(home: Tabs()));
-    await t.tap(find.text('Settings'));
-    await t.pumpAndSettle();
+    await t.pumpWidget(live((c) => page(habitSettings(c))));
 
     final summary = find.byKey(const ValueKey('pref-summary'));
     expect(t.getSemantics(summary), isSemantics(isToggled: false));
@@ -48,7 +54,7 @@ void main() {
 
   testWidgets('a deleted habit leaves the Habits list right away', (t) async {
     await freshStore(t, ['Smoking', 'Sugar']);
-    await t.pumpWidget(const MaterialApp(home: Tabs()));
+    await t.pumpWidget(live((_) => Home())); // ignore: prefer_const_constructors
     expect(find.text('Smoking'), findsOneWidget);
 
     await t.tap(find.text('Smoking'));

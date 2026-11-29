@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mytrack/core/widgets.dart';
 import 'package:mytrack/habits/logic.dart';
 import 'package:mytrack/habits/tabs.dart';
 import 'package:mytrack/habits/screens.dart';
@@ -20,7 +21,9 @@ void main() {
     for (final w in [
       const Home(),
       const Stats(),
-      const Settings(),
+      Builder(builder: (c) => page(habitSettings(c))),
+      Builder(builder: (c) => page(habitsToday(c, () {}))),
+      const PassRate(),
       const Detail(1),
       const AddHabit(),
       Result(store.view(1)!),

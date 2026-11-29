@@ -191,3 +191,36 @@ class Toggle extends StatelessWidget {
     ),
   );
 }
+
+/// The heading over a section of the Today feed, with an optional "… ›" link on the right.
+Widget sectionHead(String title, {String? trailing, VoidCallback? onTap}) => InkWell(
+  onTap: onTap,
+  child: Padding(
+    padding: const EdgeInsets.only(top: 18, bottom: 10),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        Text(title, style: ts(12, w: w5)),
+        const SizedBox(width: 12),
+        if (trailing != null)
+          Expanded(
+            child: Text(
+              onTap == null ? trailing : '$trailing ›',
+              textAlign: TextAlign.end,
+              overflow: TextOverflow.ellipsis,
+              style: ts(11.5, c: n500),
+            ),
+          ),
+      ],
+    ),
+  ),
+);
+
+/// The small caps label over a group on the You page.
+Widget groupLabel(String title) => Padding(
+  padding: const EdgeInsets.only(top: 18, bottom: 8),
+  child: Text(
+    title.toUpperCase(),
+    style: ts(11, w: w5, c: n400, ls: 0.07),
+  ),
+);

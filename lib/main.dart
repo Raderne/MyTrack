@@ -1,37 +1,19 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:sqflite/sqflite.dart';
 
 import 'breaks/breaks.dart';
+import 'core/format.dart';
 import 'core/module.dart';
 import 'core/ph.dart';
 import 'core/system.dart';
 import 'core/theme.dart';
 import 'core/update.dart';
+import 'core/widgets.dart';
 import 'habits/habits.dart';
 
-/// Every module in the app. Add a new one here; never by editing another module.
+/// Every module in the app, in bottom-bar order. Add a new one here; never by editing another module.
 final modules = <Module>[habitsModule, breaksModule];
-
-/// The module on screen. Remembered across launches in a one-line file next to the databases.
-final current = ValueNotifier(0);
-Future<File> get _lastFile async => File('${await getDatabasesPath()}/last_module');
-
-void selectModule(int i) {
-  if (i == current.value) return;
-  current.value = i;
-  _lastFile.then((f) => f.writeAsString(modules[i].name)).catchError((Object _) => File(''));
-}
-
-Future<void> _restoreModule() async {
-  try {
-    final name = await (await _lastFile).readAsString();
-    current.value = modules.indexWhere((m) => m.name == name).clamp(0, modules.length - 1);
-  } catch (_) {} // first launch: no file yet
-}
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -74,12 +56,7 @@ class _ShellState extends State<Shell> {
   void initState() {
     super.initState();
     // Splash stays up for its full 1.8s and until every module has loaded its data.
-    openSwitcher = showSwitcher;
-    Future.wait([
-      for (final m in modules) m.init(),
-      _restoreModule(),
-      Future.delayed(const Duration(milliseconds: 1800)),
-    ]).then((_) {
+    Future.wait([for (final m in modules) m.init(), Future.delayed(const Duration(milliseconds: 1800))]).then((_) {
       setState(() => splash = false);
       initSystem(openUri).then((_) {
         for (final m in modules) {
@@ -101,91 +78,169 @@ class _ShellState extends State<Shell> {
   }
 
   @override
-  Widget build(BuildContext context) => ValueListenableBuilder(
-    valueListenable: current,
-    builder: (_, i, _) => AnimatedSwitcher(
-      duration: const Duration(milliseconds: 300),
-      child: splash ? const Splash() : KeyedSubtree(key: ValueKey(i), child: modules[i].home()),
-    ),
-  );
+  Widget build(BuildContext context) =>
+      AnimatedSwitcher(duration: const Duration(milliseconds: 300), child: splash ? const Splash() : const AppShell());
 }
 
 final nav = GlobalKey<NavigatorState>();
 final messenger = GlobalKey<ScaffoldMessengerState>();
 
+/// The bottom-bar tab on screen: 0 is Today, then one per module, then You.
+final tab = ValueNotifier(0);
+
 /// Deep links from notifications and widgets (`mytrack://…`); the first module that knows the link takes it,
-/// and comes on screen underneath whatever it opened.
+/// and its tab comes up underneath whatever it opened.
 void openUri(Uri u) {
   final ctx = nav.currentState?.overlay?.context;
   if (ctx == null) return;
   for (final (i, m) in modules.indexed) {
-    if (m.open(ctx, u)) return selectModule(i);
+    if (m.open(ctx, u)) {
+      tab.value = i + 1;
+      return;
+    }
   }
 }
 
-/// The bottom sheet listing every module; a module opens it from its header via [openSwitcher].
-void showSwitcher(BuildContext context) => showModalBottomSheet<void>(
-  context: context,
-  backgroundColor: surface,
-  showDragHandle: true,
-  builder: (c) => SafeArea(
-    child: Padding(
-      padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text('Switch module', style: ts(16, w: w5)),
-          const SizedBox(height: 14),
-          for (final (i, m) in modules.indexed) ...[
-            if (i > 0) const SizedBox(height: 8),
-            Material(
-              color: i == current.value ? a900 : Colors.transparent,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-                side: BorderSide(color: i == current.value ? accent : n800),
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                onTap: () {
-                  Navigator.pop(c);
-                  selectModule(i);
-                },
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 40,
-                        height: 40,
-                        decoration: BoxDecoration(
-                          color: i == current.value ? a800 : a900,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Icon(m.icon ?? Ph.chartBar, size: 21, color: a200),
-                      ),
-                      const SizedBox(width: 12),
+/// The one app: Today, a tab per module, You — and the bottom bar between them.
+class AppShell extends StatefulWidget {
+  const AppShell({super.key});
+  @override
+  State<AppShell> createState() => _AppShellState();
+}
+
+class _AppShellState extends State<AppShell> {
+  @override
+  void initState() {
+    super.initState();
+    showModule = (m) => tab.value = modules.indexOf(m) + 1;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final items = [
+      (Ph.clock, PhFill.clock, 'Today'),
+      for (final m in modules) (m.icon, m.iconOn, m.tab),
+      (Ph.gearSix, PhFill.gearSix, 'You'),
+    ];
+    return ListenableBuilder(
+      // Every module's store ticks or changes here, so whichever tab is up stays live.
+      listenable: Listenable.merge([tab, for (final m in modules) m.store, appVersion, updateStatus]),
+      builder: (context, _) {
+        final i = tab.value;
+        return Scaffold(
+          body: SafeArea(
+            bottom: false,
+            child: switch (i) {
+              0 => _today(context),
+              _ when i <= modules.length => modules[i - 1].page(context),
+              _ => _you(context),
+            },
+          ),
+          bottomNavigationBar: Container(
+            decoration: const BoxDecoration(
+              color: bg,
+              border: Border(top: BorderSide(color: n900)),
+            ),
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+            child: SafeArea(
+              top: false,
+              child: SizedBox(
+                height: 62,
+                child: Row(
+                  children: [
+                    for (final (k, (off, on, label)) in items.indexed)
                       Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(m.name, style: ts(14, w: w5)),
-                            if (m.status != null) Text(m.status!(), style: ts(11.5, c: n400)),
-                          ],
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(12),
+                          onTap: () => tab.value = k,
+                          child: Semantics(
+                            selected: i == k,
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(i == k ? on : off, size: 22, color: i == k ? a300 : n500),
+                                const SizedBox(height: 3),
+                                Text(
+                                  label,
+                                  style: ts(11, w: w5, c: i == k ? a300 : n500),
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
                       ),
-                      Icon(i == current.value ? Ph.check : Ph.caretRight, size: 16, color: a300),
-                    ],
-                  ),
+                  ],
                 ),
               ),
             ),
-          ],
+          ),
+        );
+      },
+    );
+  }
+
+  /// Every module's pieces of today, things to act on first.
+  Widget _today(BuildContext context) {
+    final pieces = [
+      for (final m in modules)
+        if (m.today != null) ...m.today!(context),
+    ];
+    return page([
+      pageTitle(dayLabel(DateTime.now()), 'Today'),
+      for (final r in TodayRank.values)
+        for (final (rank, w) in pieces)
+          if (rank == r) w,
+    ]);
+  }
+
+  /// Every module's stats, then every module's settings, then the app's own.
+  Widget _you(BuildContext context) => page([
+    pageTitle('Stats and settings', 'You'),
+    for (final m in modules)
+      if (m.stats != null) ...[groupLabel(m.name), ...m.stats!(context)],
+    for (final m in modules)
+      if (m.settings != null) ...[groupLabel('${m.name} settings'), ...m.settings!(context)],
+    groupLabel('App'),
+    Card2(
+      pad: const EdgeInsets.symmetric(horizontal: 14),
+      child: Column(
+        children: [
+          _InfoRow('Version', appVersion.value.isEmpty ? '—' : appVersion.value),
+          const FadeRule(),
+          InkWell(
+            onTap: () => latest != null ? showUpdate(context) : checkForUpdate(),
+            child: _InfoRow('Check for updates', updateStatus.value, icon: Ph.arrowsClockwise),
+          ),
         ],
       ),
     ),
-  ),
-);
+  ]);
+}
+
+class _InfoRow extends StatelessWidget {
+  const _InfoRow(this.label, this.sub, {this.icon});
+  final String label, sub;
+  final IconData? icon;
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 13),
+    child: Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(label, style: ts(13.5, w: w5)),
+              const SizedBox(height: 1),
+              Text(sub, style: ts(11.5, c: latest != null && icon != null ? a300 : n500)),
+            ],
+          ),
+        ),
+        if (icon != null) Icon(icon, size: 18, color: n500),
+      ],
+    ),
+  );
+}
 
 /// The launcher mark: three bars, each taller than the last. [s] scales from the 112px splash size.
 class AppMark extends StatelessWidget {

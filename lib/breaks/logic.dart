@@ -1,6 +1,10 @@
 // Desk Breaks rules: when breaks fall, which moves each one gets, and today's tallies. No Flutter imports.
 import 'dart:math';
 
+import '../core/format.dart';
+
+export '../core/format.dart' show dayLabel, weekdays;
+
 const minute = 60000, day = 24 * 60 * minute;
 
 /// One exercise. [timed] moves last [amount] seconds; the rest are [amount] reps.
@@ -223,12 +227,6 @@ int breakMin(List<Move> ms) => max(1, (ms.fold(0, (n, m) => n + m.secs + 15) / 6
 
 /// "About 3 min"
 String aboutMin(List<Move> ms) => 'About ${breakMin(ms)} min';
-
-const weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
-/// "Friday, Nov 27"
-String dayLabel(DateTime d) => '${weekdays[d.weekday - 1]}, ${_months[d.month - 1]} ${d.day}';
 
 /// "8 breaks a day — every 50 min from 9:00 to 17:30, Monday to Friday, none during lunch."
 String schedSummary(Sched s) {

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mytrack/breaks/logic.dart';
+import 'package:mytrack/core/widgets.dart';
 import 'package:mytrack/breaks/screens.dart';
 import 'package:mytrack/breaks/store.dart';
 import 'package:mytrack/breaks/tabs.dart';
@@ -29,9 +30,16 @@ void main() {
     expect(desk.moves.map((m) => m.name), defaultMoves.map((m) => m.name));
     final at = DateTime.now().millisecondsSinceEpoch, ms = desk.moves.take(3).toList();
     for (final w in [
-      const DeskTabs(),
-      const Moves(),
-      const Schedule(),
+      for (var v = 0; v < 3; v++) // Today, Moves, Schedule
+        Builder(
+          builder: (_) {
+            breaksView.value = v;
+            return const BreaksPage();
+          },
+        ),
+      Builder(builder: (c) => page([for (final (_, w) in breaksToday(c, () {})) w])),
+      Builder(builder: (c) => page(breaksStats(c))),
+      Builder(builder: (c) => page(breaksSettings(c))),
       BreakRun(at, ms),
       BreakRun(at, [desk.moves.last]), // timed hold
       Reminder(at, ms),

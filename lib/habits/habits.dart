@@ -2,15 +2,25 @@
 import 'package:flutter/widgets.dart';
 
 import '../core/module.dart';
+import '../core/ph.dart';
 import 'screens.dart';
 import 'store.dart';
 import 'tabs.dart';
 
-final habitsModule = Module(
+final Module habitsModule = Module(
   name: 'Bad habits',
+  tab: 'Habits',
+  icon: Ph.listChecks,
+  iconOn: PhFill.listChecks,
+  store: store,
   init: store.init,
   sync: store.sync,
-  home: () => const Tabs(),
+  // Not const: a const page is the same instance every time, so Flutter would skip rebuilding it on store changes.
+  // ignore: prefer_const_constructors
+  page: (_) => Home(),
+  today: (context) => [for (final w in habitsToday(context, () => showModule(habitsModule))) (TodayRank.main, w)],
+  stats: (context) => [PassRate(onTap: () => openStats(context))],
+  settings: habitSettings,
   open: (context, u) {
     // mytrack://open?id=N, mytrack://log?id=N — from habit notifications and the home-screen widgets.
     final id = int.tryParse(u.queryParameters['id'] ?? '');

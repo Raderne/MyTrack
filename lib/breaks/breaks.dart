@@ -8,19 +8,22 @@ import 'screens.dart';
 import 'store.dart';
 import 'tabs.dart';
 
-final breaksModule = Module(
+final Module breaksModule = Module(
   name: 'Desk breaks',
+  tab: 'Breaks',
   icon: Ph.personSimple,
+  iconOn: PhFill.personSimple,
+  store: Listenable.merge([desk, breaksView]),
   init: desk.init,
   sync: desk.sync,
-  home: () => const DeskTabs(),
-  status: () {
-    if (desk.paused) return 'Paused until tomorrow';
-    final n = desk.today.next;
-    if (n == null) return 'No more breaks today';
-    final m = ((n.at.millisecondsSinceEpoch - desk.now) / minute).ceil();
-    return m <= 0 ? 'Break time now' : 'Next break in $m min';
-  },
+  // ignore: prefer_const_constructors
+  page: (_) => BreaksPage(),
+  today: (context) => breaksToday(context, () {
+    breaksView.value = 0;
+    showModule(breaksModule);
+  }),
+  stats: breaksStats,
+  settings: breaksSettings,
   open: (context, u) {
     // mytrack://break?at=<slot ms>[&action=start|snooze|done] — from break reminders and their buttons.
     final at = int.tryParse(u.queryParameters['at'] ?? '');

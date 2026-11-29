@@ -10,7 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Desk Breaks: reminders to get up and move during work hours. Includes a guided break with a timer for holds, a full-screen reminder that works like an alarm (Start, Snooze 10 min, Skip), editable moves you can drag into the order every break follows, and a schedule with interval, work days, hours and a lunch pause. The default moves are push-ups, sit-ups, an ab workout, shoulder push-ups and a 1-minute horse stance.
-- Module switcher: tap the date line at the top of a module's home screen. The app reopens on the module you used last.
+- One app instead of separate modules. A new Today tab shows the next break, your habit clocks and today's breaks together, and the bottom bar has Today, Habits, Breaks and You. You collects both modules' stats and settings, including a new weekly chart of your breaks. Habit interval stats now open from the pass-rate card on You.
 
 ## [1.0.6] - 2026-10-18
 

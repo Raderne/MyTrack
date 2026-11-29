@@ -27,12 +27,12 @@ cd android && ./gradlew :app:testDebugUnitTest   # Kotlin widget tests (WidgetsT
 
 ## Architecture
 
-No state-management package. `lib/main.dart` is the shell: `main()`, `Shell` (splash → the current module's home; `current` is remembered in a `last_module` file next to the databases), `showSwitcher`, `Splash`/`AppMark`, the `modules` list, and `openUri`, which offers each `mytrack://…` deep link to every module's `open` until one takes it, then switches to that module.
+No state-management package. One app, not separate modules to switch between (design: claude.ai artifact "MyTrack Unified Home", option A). `lib/main.dart` is the shell: `main()`, `Shell` (splash → `AppShell`), `Splash`/`AppMark`, the `modules` list, and `AppShell` — one bottom bar: **Today** (every module's `today` pieces, `TodayRank.now` ones first), **a tab per module** (its `page`), **You** (every module's `stats`, then `settings`, then the app's version/updates). `tab` is the shown tab. `openUri` offers each `mytrack://…` deep link to every module's `open` until one takes it, then shows that module's tab. `AppShell` rebuilds on every module's `store`, so whatever is on screen stays live.
 
 ### `lib/core/` — shared by all modules
 
-- `module.dart` — the `Module` contract (`name`, `init`, `sync`, `home`, `open`, optional `icon`/`status` for the switcher) and `openSwitcher`, which the shell sets. The shell knows modules only through it.
-- `theme.dart` (Nocturne color tokens, `ts`), `widgets.dart` (`Card2`, `Bar`, `FadeRule`, `Pill`, `Primary`, `Toggle`, `pageTitle`, `page`, `topBar`), `ph.dart` (Phosphor codepoints; fonts in `assets/fonts`).
+- `module.dart` — the `Module` contract: `name`/`tab`/`icon`/`iconOn`, `store` (a Listenable), `init`, `sync`, `page`, `open`, and optional `today`/`stats`/`settings` pieces (lists of page children); plus `showModule`, which the shell sets so a Today piece can link to its tab. The shell knows modules only through it.
+- `theme.dart` (Nocturne color tokens, `ts`), `widgets.dart` (`Card2`, `Bar`, `FadeRule`, `Pill`, `Primary`, `Toggle`, `pageTitle`, `page`, `topBar`, `sectionHead`, `groupLabel`), `format.dart` (`dayLabel`), `ph.dart` (Phosphor codepoints; fonts in `assets/fonts`).
 - `system.dart` — the one notification plugin, `initSystem` (notification + home-widget deep links), `systemReady`, and per-module notification id ranges (`habitIds`, `breakIds`, …), and `showOverLock`. A module clears only its own range with `cancelRange`, so its resync never wipes another module's reminders. New modules add a range here.
 - `update.dart` — self-updater: checks GitHub `Raderne/MyTrack` latest release and offers its `.apk` (no Play Store); `showUpdate` dialog.
 
@@ -43,7 +43,7 @@ Entry point `habits.dart` (`habitsModule`). Data flows one way:
 - `logic.dart` — pure interval rules, no Flutter imports. `Habit.slips` is a list of epoch ms where **the first entry is when the clock started and every later entry is a slip**. `HabitView(habit, now, best:)` derives intervals, bars, outcomes, streak, target. `best` = beat the longest interval so far; otherwise beat the previous one (the `beatBest` pref).
 - `store.dart` — global `store` singleton (`ChangeNotifier`) over SQLite file `mytrack.db` (`habits`, `slips`, `prefs` tables; slips cascade on habit delete). Other modules use their own database file, never this one. Every mutation re-reads everything via `_load()`, then calls `sync()`. A 1-second timer updates `now` and notifies, so all clocks redraw. `init(path:, tick: false)` is the test hook.
 - `system.dart` — the module's outside effects. `syncSystem` is non-incremental: it cancels and reschedules **all habit** notifications (`habitIds` range) and pushes a JSON snapshot to the home widgets on every change. Notifications no-op until `systemReady`.
-- `tabs.dart` — `Tabs` (Habits/Stats/Settings bottom nav), Home, Stats, Settings, icon map (`iconOf`), Dr. Layla (`Doctor`). `screens.dart` holds Detail, slip logging, Result, AddHabit.
+- `tabs.dart` — `Home` (the Habits tab), `HabitCard` (also compact, for Today), `habitsToday`, `PassRate` (on You; opens the pushed `Stats` page), `habitSettings` (on You), icon map (`iconOf`), Dr. Layla (`Doctor`). `screens.dart` holds Detail, slip logging, Result, AddHabit.
 - `habits.dart` — handles `mytrack://open?id=N` / `mytrack://log?id=N` from habit notifications and widgets.
 
 ### `lib/breaks/` — Desk Breaks
@@ -53,7 +53,7 @@ Entry point `breaks.dart` (`breaksModule`); same one-way shape as habits.
 - `logic.dart` — pure. `Sched.slotsOn(day)`: a break every `every` min **after** work starts and again after lunch (9:00 start → first break 9:50), never inside lunch or after work. `movesFor(moves, day, i, n)` walks the in-rotation moves deterministically and returns each break's picks in the user's order, so a reminder and its break screen agree without storing picks. `DayView` gives today's slots (done/skipped/missed after 30 min/next/later), tallies and streak (work days with ≥1 break).
 - `store.dart` — `desk` singleton over its own `breaks.db` (`moves` ordered by `pos`, the user's drag order; `breaks` keyed by slot time; int `prefs`). Seeds the 5 default moves on create; v2 added `pos`.
 - `system.dart` — `syncBreaks` cancels `breakIds` and schedules the next 8 days of unlogged, unpaused slots (+5 min follow-ups, a pending snooze), capped at 150. Absolute UTC times, so no tz setup. Opening the app rolls the window forward.
-- `tabs.dart` (Today/Moves/Schedule), `screens.dart` (BreakRun, Reminder, MoveEdit). The date line on Today opens the module switcher.
+- `tabs.dart` — `BreaksPage` (the Breaks tab; `breaksView` picks Today / Moves / Schedule), `nextBreak` card, `breaksToday`, `breaksStats` (week chart), `breaksSettings` (reminder toggles; *when* reminders come stays in Schedule). `screens.dart` (BreakRun, Reminder, MoveEdit).
 - Links: `mytrack://break?at=<slot ms>[&action=start|snooze|done]` (`initSystem` appends `action` for notification buttons). No action → the full-screen `Reminder`, which calls `showOverLock` (MainActivity `mytrack/lock` channel) only while it's open.
 
 ### Dart ↔ Kotlin duplication
