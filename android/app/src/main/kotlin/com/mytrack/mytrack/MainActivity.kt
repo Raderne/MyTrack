@@ -1,9 +1,11 @@
 package com.mytrack.mytrack
 
+import android.app.NotificationManager
 import android.content.Intent
 import android.media.AudioManager
 import android.media.ToneGenerator
 import android.os.Build
+import android.os.Bundle
 import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -33,21 +35,50 @@ class MainActivity : FlutterActivity() {
             }
         }
         // Desk Breaks reminder (lib/core/system.dart showOverLock): show over the lock screen and wake it, only while
-        // the reminder is open. Full-screen notifications launch us this way.
+        // the reminder is open; plus whether Android lets us use full-screen notifications at all (API 34+ asks).
         MethodChannel(engine.dartExecutor.binaryMessenger, "mytrack/lock").setMethodCallHandler { call, result ->
-            if (call.method != "showWhenLocked") return@setMethodCallHandler result.notImplemented()
-            val on = call.arguments as Boolean
-            if (Build.VERSION.SDK_INT >= 27) {
-                setShowWhenLocked(on)
-                setTurnScreenOn(on)
+            when (call.method) {
+                "showWhenLocked" -> {
+                    overLock(call.arguments as Boolean)
+                    result.success(null)
+                }
+                "canFullScreen" -> result.success(
+                    Build.VERSION.SDK_INT < 34 || getSystemService(NotificationManager::class.java).canUseFullScreenIntent(),
+                )
+                else -> result.notImplemented()
             }
-            result.success(null)
         }
         // Desk Breaks countdown beeps (lib/core/system.dart beep), on the media volume.
         MethodChannel(engine.dartExecutor.binaryMessenger, "mytrack/sound").setMethodCallHandler { call, result ->
             if (call.method != "beep") return@setMethodCallHandler result.notImplemented()
             tones.startTone(ToneGenerator.TONE_PROP_BEEP, call.arguments as Int)
             result.success(null)
+        }
+    }
+
+    // A break reminder's full-screen intent (flutter_local_notifications' SELECT_NOTIFICATION with a mytrack://break
+    // payload, no button) must be over the lock screen from the first frame: waiting for Flutter to draw the reminder
+    // and ask leaves it behind the keyguard. The Reminder screen turns it off again when it closes.
+    override fun onCreate(savedInstanceState: Bundle?) {
+        wakeForBreak(intent)
+        super.onCreate(savedInstanceState)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        wakeForBreak(intent)
+        super.onNewIntent(intent)
+    }
+
+    private fun wakeForBreak(i: Intent?) {
+        if (i?.action == "SELECT_NOTIFICATION" && i.getStringExtra("payload")?.startsWith("mytrack://break") == true) {
+            overLock(true)
+        }
+    }
+
+    private fun overLock(on: Boolean) {
+        if (Build.VERSION.SDK_INT >= 27) {
+            setShowWhenLocked(on)
+            setTurnScreenOn(on)
         }
     }
 

@@ -1,13 +1,44 @@
 // The Desk Breaks pages: the Breaks tab (Today / Moves / Schedule) and its pieces of the Today feed and You.
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 
 import '../core/module.dart';
 import '../core/ph.dart';
+import '../core/system.dart';
 import '../core/theme.dart';
 import '../core/widgets.dart';
 import 'logic.dart';
 import 'screens.dart';
 import 'store.dart';
+
+/// Shown while full-screen reminders are on but Android blocks them (Android 14+ asks per app); tapping opens the switch.
+List<Widget> _fullScreenBlocked() => desk.prefs['fullScreen'] == 1 && !fullScreenOk.value
+    ? [
+        Card2(
+          onTap: askFullScreen,
+          child: Row(
+            children: [
+              const Icon(Ph.alarm, size: 20, color: fail),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Allow full-screen reminders', style: ts(13.5, w: w5)),
+                    Text(
+                      'Android is showing them as a plain notification. Tap, then switch on MyTrack.',
+                      style: ts(11.5, c: n500),
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(Ph.caretRight, size: 14, color: n500),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+      ]
+    : [];
 
 IconData areaIcon(Move m) => m.timed ? Ph.personSimpleTaiChi : (m.area == 'Core' ? Ph.barbell : Ph.personSimple);
 
@@ -363,6 +394,7 @@ List<Widget> breaksSettings(BuildContext context) {
   );
   const rule = Divider(height: 1, color: Color(0x14E9E9ED));
   return [
+    ..._fullScreenBlocked(),
     Card2(
       pad: const EdgeInsets.symmetric(horizontal: 14),
       child: Column(
@@ -384,6 +416,7 @@ List<Widget> _today(BuildContext context) {
   final v = desk.today, s = v.sched;
   final big = ts(22, w: w5).copyWith(fontFeatures: tabular);
   return [
+    ..._fullScreenBlocked(),
     nextBreak(context),
     const SizedBox(height: 16),
     Row(
@@ -704,7 +737,8 @@ List<Widget> _schedule(BuildContext context) {
       spacing: 8,
       runSpacing: 8,
       children: [
-        for (final m in [30, 45, 50, 60, 90]) Pill('$m min', on: s.every == m, onTap: () => desk.setPref('every', m)),
+        for (final m in [if (kDebugMode) 2, 30, 45, 50, 60, 90]) // 2: debug builds only, to test reminders
+          Pill('$m min', on: s.every == m, onTap: () => desk.setPref('every', m)),
       ],
     ),
     label('Work days'),

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mytrack/breaks/logic.dart';
+import 'package:mytrack/core/system.dart';
 import 'package:mytrack/core/widgets.dart';
 import 'package:mytrack/breaks/screens.dart';
 import 'package:mytrack/breaks/store.dart';
@@ -29,6 +30,7 @@ void main() {
     await t.runAsync(() => desk.init(path: '${Directory.systemTemp.createTempSync('breaks').path}/t.db', tick: false));
     expect(desk.moves.map((m) => m.name), defaultMoves.map((m) => m.name));
     final at = DateTime.now().millisecondsSinceEpoch, ms = desk.moves.take(3).toList();
+    fullScreenOk.value = false; // Android blocking full-screen reminders: Today and settings show the banner
     for (final w in [
       for (var v = 0; v < 3; v++) // Today, Moves, Schedule
         Builder(
@@ -55,6 +57,13 @@ void main() {
       await t.pump(const Duration(seconds: 1));
       expect(t.takeException(), isNull, reason: '${w.runtimeType}');
     }
+    await t.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: Builder(builder: (c) => page(breaksSettings(c)))),
+      ),
+    );
+    expect(find.text('Allow full-screen reminders'), findsOneWidget);
+    fullScreenOk.value = true;
     await t.pumpWidget(const SizedBox()); // drop BreakRun's timer
   });
 

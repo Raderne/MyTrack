@@ -1,6 +1,7 @@
 // The app's one notification plugin and its deep links, shared by every module.
 // Each module schedules only inside its own id range (below) and clears only that range,
 // so one module's resync never wipes another's reminders.
+import 'package:flutter/widgets.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:home_widget/home_widget.dart';
@@ -37,6 +38,7 @@ Future<void> initSystem(void Function(Uri) onOpen) async {
   open((await HomeWidget.initiallyLaunchedFromHomeWidget())?.toString());
 
   await android?.requestNotificationsPermission();
+  await checkFullScreen();
   systemReady = true;
 }
 
@@ -57,6 +59,20 @@ const _lock = MethodChannel('mytrack/lock');
 /// Lets the current screen show over the lock screen (an alarm-style reminder). Turn it off again when it closes,
 /// or the whole app would open without unlocking.
 Future<void> showOverLock(bool on) => _lock.invokeMethod('showWhenLocked', on).catchError((Object _) => null);
+
+/// Whether Android lets the app's notifications open full screen. Since Android 14 that's a per-app switch the
+/// person grants in Settings (Play only pre-grants alarm and calling apps). Rechecked whenever the app comes back.
+final fullScreenOk = ValueNotifier(true);
+AppLifecycleListener? _resume;
+
+Future<void> checkFullScreen() async {
+  _resume ??= AppLifecycleListener(onResume: checkFullScreen);
+  fullScreenOk.value = await _lock.invokeMethod<bool>('canFullScreen').catchError((Object _) => true) ?? true;
+}
+
+/// Opens Android's "Full-screen notifications" switch for the app; [fullScreenOk] updates on the way back.
+Future<void> askFullScreen() =>
+    android?.requestFullScreenIntentPermission().catchError((Object _) => null) ?? Future.value();
 
 const _sound = MethodChannel('mytrack/sound');
 

@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 
 import '../core/module.dart';
 import '../core/ph.dart';
+import '../core/system.dart';
 import 'logic.dart';
 import 'screens.dart';
 import 'store.dart';
@@ -13,7 +14,7 @@ final Module breaksModule = Module(
   tab: 'Breaks',
   icon: Ph.personSimple,
   iconOn: PhFill.personSimple,
-  store: Listenable.merge([desk, breaksView]),
+  store: Listenable.merge([desk, breaksView, fullScreenOk]),
   init: desk.init,
   sync: desk.sync,
   // ignore: prefer_const_constructors
