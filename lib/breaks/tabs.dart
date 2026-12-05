@@ -372,6 +372,8 @@ List<Widget> breaksSettings(BuildContext context) {
           toggle('repeat', 'Repeat if ignored', 'Nudge again after 5 min, once'),
           rule,
           toggle('fullScreen', 'Full-screen reminder', 'Shows over the lock screen, like an alarm'),
+          rule,
+          toggle('beeps', 'Countdown beeps', 'Last 3 seconds of a hold or get-ready, on media volume'),
         ],
       ),
     ),
@@ -620,38 +622,43 @@ Future<void> _range(BuildContext context, String a, String b, String help) async
   await desk.setPref(b, e);
 }
 
-void _perBreak(BuildContext context) => showModalBottomSheet<void>(
-  context: context,
-  backgroundColor: surface,
-  builder: (c) => SafeArea(
-    child: Padding(
-      padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('Moves per break', style: ts(16, w: w5)),
-          const SizedBox(height: 14),
-          Wrap(
-            spacing: 8,
+/// A sheet picking pref [key] from [values], each shown as [label] gives it.
+void _choose(BuildContext context, String title, String key, List<int> values, String Function(int) label) =>
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: surface,
+      builder: (c) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              for (var n = 1; n <= 5; n++)
-                Pill(
-                  '$n',
-                  on: desk.prefs['perBreak'] == n,
-                  px: 18,
-                  onTap: () {
-                    desk.setPref('perBreak', n);
-                    Navigator.pop(c);
-                  },
-                ),
+              Text(title, style: ts(16, w: w5)),
+              const SizedBox(height: 14),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final n in values)
+                    Pill(
+                      label(n),
+                      on: desk.prefs[key] == n,
+                      px: 18,
+                      onTap: () {
+                        desk.setPref(key, n);
+                        Navigator.pop(c);
+                      },
+                    ),
+                ],
+              ),
             ],
           ),
-        ],
+        ),
       ),
-    ),
-  ),
-);
+    );
+
+String _readyText(int s) => s == 0 ? 'Off' : '$s s';
 
 List<Widget> _schedule(BuildContext context) {
   final s = desk.sched;
@@ -743,7 +750,14 @@ List<Widget> _schedule(BuildContext context) {
             'Moves per break',
             'Picked from your rotation',
             '${s.perBreak} · ${aboutMin(per).toLowerCase()}',
-            () => _perBreak(context),
+            () => _choose(context, 'Moves per break', 'perBreak', [1, 2, 3, 4, 5], (n) => '$n'),
+          ),
+          rule,
+          row(
+            'Get ready between moves',
+            'A countdown to get into position',
+            _readyText(desk.prefs['getReady']!),
+            () => _choose(context, 'Get ready between moves', 'getReady', [0, 5, 10, 15, 20, 30], _readyText),
           ),
         ],
       ),

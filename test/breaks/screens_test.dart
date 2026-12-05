@@ -75,6 +75,11 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.text('Done, next move'));
     await t.pump();
+    expect(find.text('GET READY · UP NEXT'), findsOneWidget); // 10 s to get into position by default
+    expect(find.text('10'), findsOneWidget);
+    await t.tap(find.text('Start now'));
+    await t.pump();
+    expect(find.text('Start now'), findsNothing);
     await t.tap(find.text('Finish break'));
     await settle(t);
     expect(desk.log.single.at, at);

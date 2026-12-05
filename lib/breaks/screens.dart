@@ -48,15 +48,31 @@ class _BreakRunState extends State<BreakRun> {
   var i = 0;
   final started = DateTime.now();
   var moveStart = DateTime.now(), now = DateTime.now();
+
+  /// While set, a get-ready countdown before move [i] starts at this time.
+  DateTime? ready;
   late final Timer _t;
 
   @override
   void initState() {
     super.initState();
     _t = Timer.periodic(const Duration(milliseconds: 250), (_) {
-      final m = widget.moves[i], was = _left(m);
+      final was = _left();
       setState(() => now = DateTime.now());
-      if (was > 0 && _left(m) == 0) HapticFeedback.heavyImpact(); // hold's over
+      final left = _left();
+      if (was <= 0) return;
+      if (left == 0) {
+        HapticFeedback.heavyImpact(); // hold's over, or go
+        if (desk.prefs['beeps'] == 1) beep(long: true);
+        if (ready case final r?) {
+          setState(() {
+            moveStart = r;
+            ready = null;
+          });
+        }
+      } else if (left <= 3000 && (was + 999) ~/ 1000 != (left + 999) ~/ 1000) {
+        if (desk.prefs['beeps'] == 1) beep(); // 3, 2, 1
+      }
     });
   }
 
@@ -66,13 +82,27 @@ class _BreakRunState extends State<BreakRun> {
     super.dispose();
   }
 
-  int _left(Move m) => m.timed ? max(0, m.amount * 1000 - now.difference(moveStart).inMilliseconds) : 0;
+  /// Ms left on the get-ready countdown or the timed hold; 0 for reps.
+  int _left() {
+    final m = widget.moves[i];
+    if (ready case final r?) return max(0, r.difference(now).inMilliseconds);
+    return m.timed ? max(0, m.amount * 1000 - now.difference(moveStart).inMilliseconds) : 0;
+  }
+
+  void _go() => setState(() {
+    moveStart = now = DateTime.now();
+    ready = null;
+  });
 
   Future<void> _next() async {
+    if (ready != null) return _go();
     if (i < widget.moves.length - 1) {
+      final g = desk.prefs['getReady']!;
       setState(() {
         i++;
-        moveStart = now = DateTime.now();
+        now = DateTime.now();
+        ready = g > 0 ? now.add(Duration(seconds: g)) : null;
+        moveStart = now;
       });
       return;
     }
@@ -91,8 +121,8 @@ class _BreakRunState extends State<BreakRun> {
 
   @override
   Widget build(BuildContext context) {
-    final ms = widget.moves, m = ms[i], left = _left(m);
-    final pct = m.timed ? 1 - left / (m.amount * 1000) : 0.5;
+    final ms = widget.moves, m = ms[i], left = _left(), getReady = ready != null;
+    final pct = getReady ? 0.0 : (m.timed ? 1 - left / (m.amount * 1000) : 0.5);
     final next = i + 1 < ms.length ? 'next: ${ms[i + 1].name}, ${ms[i + 1].amountText}' : 'last move';
     return Scaffold(
       body: SafeArea(
@@ -135,21 +165,32 @@ class _BreakRunState extends State<BreakRun> {
                       child: Icon(areaIcon(m), size: 120, color: a300),
                     ),
                     const SizedBox(height: 22),
-                    Text('${m.area} · ${m.timed ? 'hold' : 'reps'}'.toUpperCase(), style: ts(11, c: n400, ls: 0.07)),
+                    Text(
+                      (getReady ? 'Get ready · up next' : '${m.area} · ${m.timed ? 'hold' : 'reps'}').toUpperCase(),
+                      style: ts(11, c: getReady ? a300 : n400, ls: 0.07),
+                    ),
                     const SizedBox(height: 6),
                     Text(m.name, style: ts(26, w: w5, ls: -0.02)),
                     if (m.how.isNotEmpty) ...[const SizedBox(height: 8), Text(m.how, style: ts(13.5, c: n300, h: 1.5))],
                     const SizedBox(height: 24),
                     Center(
                       child: Text(
-                        m.timed ? countdown(left + 999) : '${m.amount}',
-                        style: ts(56, w: w5, ls: -0.03, h: 1).copyWith(fontFeatures: tabular),
+                        getReady ? '${(left + 999) ~/ 1000}' : (m.timed ? countdown(left + 999) : '${m.amount}'),
+                        style: ts(
+                          56,
+                          w: w5,
+                          ls: -0.03,
+                          h: 1,
+                          c: getReady ? a300 : null,
+                        ).copyWith(fontFeatures: tabular),
                       ),
                     ),
                     const SizedBox(height: 6),
                     Center(
                       child: Text(
-                        '${m.timed ? 'of ${countdown(m.amount * 1000)}' : 'reps'} · $next',
+                        getReady
+                            ? 'get into position · then ${m.amountText}'
+                            : '${m.timed ? 'of ${countdown(m.amount * 1000)}' : 'reps'} · $next',
                         style: ts(12, c: n500),
                       ),
                     ),
@@ -161,7 +202,9 @@ class _BreakRunState extends State<BreakRun> {
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 child: Column(
                   children: [
-                    Primary(i < ms.length - 1 ? 'Done, next move' : 'Finish break', icon: Ph.check, onTap: _next),
+                    getReady
+                        ? Primary('Start now', icon: Ph.play, onTap: _next)
+                        : Primary(i < ms.length - 1 ? 'Done, next move' : 'Finish break', icon: Ph.check, onTap: _next),
                     const SizedBox(height: 10),
                     Row(
                       children: [

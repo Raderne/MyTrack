@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Desk Breaks: a countdown between moves to get into position (10 s by default; Off to 30 s under Schedule › Get ready between moves). "Start now" skips it.
+- Desk Breaks: beeps for the last 3 seconds of a hold or a get-ready countdown, with a longer beep at zero. They play on the media volume and can be turned off under You › Countdown beeps.
+
 ## [1.1.0] - 2026-11-29
 
 ### Added

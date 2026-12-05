@@ -57,3 +57,8 @@ const _lock = MethodChannel('mytrack/lock');
 /// Lets the current screen show over the lock screen (an alarm-style reminder). Turn it off again when it closes,
 /// or the whole app would open without unlocking.
 Future<void> showOverLock(bool on) => _lock.invokeMethod('showWhenLocked', on).catchError((Object _) => null);
+
+const _sound = MethodChannel('mytrack/sound');
+
+/// A short beep on the media volume; [long] for the last one of a countdown.
+Future<void> beep({bool long = false}) => _sound.invokeMethod('beep', long ? 450 : 120).catchError((Object _) => null);

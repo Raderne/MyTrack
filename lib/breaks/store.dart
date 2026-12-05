@@ -16,7 +16,8 @@ class Desk extends ChangeNotifier {
   int now = DateTime.now().millisecondsSinceEpoch;
 
   /// Every setting is an int. Times are minutes after midnight, [Sched.days] a weekday bitmask, flags 0/1;
-  /// `pausedUntil`/`snoozeAt` are epoch ms (0 = none) and `snoozeSlot` the break a snooze belongs to.
+  /// `getReady` is seconds between moves (0 = straight on); `pausedUntil`/`snoozeAt` are epoch ms (0 = none) and
+  /// `snoozeSlot` the break a snooze belongs to.
   final prefs = {...defaults};
   static const defaults = <String, int>{
     'every': 50,
@@ -29,6 +30,8 @@ class Desk extends ChangeNotifier {
     'vibrate': 1,
     'repeat': 1,
     'fullScreen': 1,
+    'beeps': 1,
+    'getReady': 10,
     'pausedUntil': 0,
     'snoozeAt': 0,
     'snoozeSlot': 0,
