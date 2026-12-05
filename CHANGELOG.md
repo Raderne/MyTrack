@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Faster and lighter: opening the app and changing a break setting now only reschedule the reminders that changed, instead of rebuilding all of them (that took several seconds of work on every open). The splash screen is shorter.
 - Bad Habits streak widget: rose with a "… to go" line while the habit still has time left to beat its bar, back to indigo once it's beaten.
 
 ### Fixed

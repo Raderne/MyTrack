@@ -56,12 +56,8 @@ class _ShellState extends State<Shell> {
   @override
   void initState() {
     super.initState();
-    // Splash stays up for its full 1.8s and until every module has loaded its data.
-    Future.wait([
-      for (final m in modules) m.init(),
-      initBackup(),
-      Future.delayed(const Duration(milliseconds: 1800)),
-    ]).then((_) {
+    // Splash stays up for its full [splashTime] and until every module has loaded its data.
+    Future.wait([for (final m in modules) m.init(), initBackup(), Future.delayed(splashTime)]).then((_) {
       setState(() => splash = false);
       initSystem(openUri).then((_) {
         for (final m in modules) {
@@ -295,6 +291,9 @@ class AppMark extends StatelessWidget {
   );
 }
 
+/// How long the splash shows at least. It used to be 1.8 s, longer than loading takes; it only needs to not flash.
+const splashTime = Duration(milliseconds: 600);
+
 class Splash extends StatelessWidget {
   const Splash({super.key});
   @override
@@ -335,7 +334,7 @@ class Splash extends StatelessWidget {
                   width: 120,
                   child: TweenAnimationBuilder<double>(
                     tween: Tween(begin: 0, end: 1),
-                    duration: const Duration(milliseconds: 1800),
+                    duration: splashTime,
                     builder: (_, v, _) =>
                         LinearProgressIndicator(value: v, minHeight: 2, color: accent, backgroundColor: n800),
                   ),

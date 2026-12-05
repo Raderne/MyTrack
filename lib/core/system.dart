@@ -42,6 +42,50 @@ Future<void> initSystem(void Function(Uri) onOpen) async {
   systemReady = true;
 }
 
+/// A notification a module wants scheduled: its id, what the plugin reports back for it (so an unchanged one can be
+/// left alone; put anything else that matters, like the fire time, in the payload's #fragment), and the call that
+/// schedules it.
+typedef Planned = ({int id, String title, String body, String payload, Future<void> Function() schedule});
+
+/// Makes [range] hold exactly [want]: schedules what's new or changed (same id replaces), cancels scheduled or shown
+/// notifications that aren't wanted any more, and leaves identical ones alone. flutter_local_notifications rewrites
+/// its whole saved list on every single cancel and schedule, so touching only the difference is what keeps a resync
+/// cheap: rebuilding 150 break reminders from scratch cost ~5 s of CPU and ~11 MB of writes.
+Future<void> syncRange((int, int) range, List<Planned> want) async {
+  final (lo, hi) = range;
+  bool mine(int id) => id >= lo && id < hi;
+  final pending = {
+    for (final p in await notes.pendingNotificationRequests())
+      if (mine(p.id)) p.id: p,
+  };
+  final shown = {
+    for (final a in await notes.getActiveNotifications())
+      if (a.id case final id? when mine(id)) id,
+  };
+  final wanted = {for (final w in want) w.id};
+  for (final id in {...pending.keys, ...shown}.difference(wanted)) {
+    await notes.cancel(id: id);
+  }
+  final armed = await _armed([for (final w in want) w.id]);
+  for (final w in want) {
+    final p = pending[w.id];
+    if (armed.contains(w.id) && p != null && p.title == w.title && p.body == w.body && p.payload == w.payload) {
+      continue;
+    }
+    await w.schedule();
+  }
+}
+
+const _alarms = MethodChannel('mytrack/alarms');
+
+/// The ids among [ids] whose alarm Android really holds (MainActivity). The plugin's saved list says a notification
+/// is pending even after a force stop wiped its alarm, so [syncRange] checks here before leaving one alone. Without
+/// the native side (tests) every id counts as armed.
+Future<Set<int>> _armed(List<int> ids) async =>
+    ((await _alarms.invokeMethod<List<Object?>>('armed', ids).catchError((Object _) => null)) ?? ids)
+        .whereType<int>()
+        .toSet();
+
 /// Cancels every scheduled and shown notification whose id is in [range].
 Future<void> cancelRange((int, int) range) async {
   final (lo, hi) = range;

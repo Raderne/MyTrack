@@ -34,42 +34,72 @@ NotificationDetails _details({required bool vibrate, required bool fullScreen}) 
 /// At most this many pending reminders; Android caps an app at 500 alarms and Bad Habits needs some too.
 const _cap = 150;
 
-/// Schedules every break in the coming week that isn't logged, paused or over, plus the "repeat if ignored"
-/// follow-ups and a pending snooze. Opening the app (any tapped reminder does) rolls the week forward.
-Future<void> syncBreaks(Desk d) async {
-  if (!systemReady) return;
-  await cancelRange(breakIds);
-  final now = DateTime.now().millisecondsSinceEpoch, p = d.prefs, s = d.sched;
-  final details = _details(vibrate: p['vibrate'] == 1, fullScreen: p['fullScreen'] == 1);
-  final exact = await android?.canScheduleExactNotifications() ?? false;
-  final logged = {for (final b in d.log) b.at};
-  var id = breakIds.$1;
+/// A reminder's id, the same every resync so an unchanged one is left alone (see [syncRange]): its minute, times 3
+/// kinds (0 the break, 1 its follow-up, 2 a snooze). Minutes wrap after ~10 years; the window is 8 days.
+int breakId(int when, int kind) => breakIds.$1 + (when ~/ minute) % ((breakIds.$2 - breakIds.$1) ~/ 3) * 3 + kind;
 
-  Future<void> at(int when, int slot, String title, String body) => notes.zonedSchedule(
-    id: id++,
-    scheduledDate: tz.TZDateTime.fromMillisecondsSinceEpoch(tz.UTC, when),
-    notificationDetails: details,
-    androidScheduleMode: exact ? AndroidScheduleMode.exactAllowWhileIdle : AndroidScheduleMode.inexactAllowWhileIdle,
-    title: title,
-    body: body,
-    payload: 'mytrack://break?at=$slot',
-  );
-
+/// Every break in the coming week that isn't logged, paused or over, plus the "repeat if ignored" follow-ups and a
+/// pending snooze. Opening the app (any tapped reminder does) rolls the week forward. Pure, so it's testable.
+List<({int id, int when, int slot, String title, String body})> planBreaks(Desk d, int now) {
+  final p = d.prefs, s = d.sched, logged = {for (final b in d.log) b.at};
   String body(int slot) {
     final (_, ms) = d.slotAt(slot) ?? (null, <Move>[]);
     return '${s.every} min at the desk. ${breakMin(ms)} min: ${moveList(ms).toLowerCase()}.';
   }
 
-  if (p['snoozeAt']! > now) await at(p['snoozeAt']!, p['snoozeSlot']!, 'Time to stand up', body(p['snoozeSlot']!));
-
-  final t = DateTime.now();
-  for (var k = 0; k < 8 && id - breakIds.$1 < _cap; k++) {
+  final plan = <({int id, int when, int slot, String title, String body})>[
+    if (p['snoozeAt']! > now)
+      (
+        id: breakId(p['snoozeAt']!, 2),
+        when: p['snoozeAt']!,
+        slot: p['snoozeSlot']!,
+        title: 'Time to stand up',
+        body: body(p['snoozeSlot']!),
+      ),
+  ];
+  final t = DateTime.fromMillisecondsSinceEpoch(now);
+  for (var k = 0; k < 8; k++) {
     for (final slot in s.slotsOn(DateTime(t.year, t.month, t.day + k))) {
       final ms = slot.millisecondsSinceEpoch;
       if (ms <= now || ms < p['pausedUntil']! || logged.contains(ms) || ms == p['snoozeSlot']) continue;
-      if (id - breakIds.$1 >= _cap) break;
-      await at(ms, ms, 'Time to stand up', body(ms));
-      if (p['repeat'] == 1) await at(ms + 5 * minute, ms, 'Still sitting?', body(ms));
+      if (plan.length >= _cap) return plan;
+      plan.add((id: breakId(ms, 0), when: ms, slot: ms, title: 'Time to stand up', body: body(ms)));
+      if (p['repeat'] == 1 && plan.length < _cap) {
+        final f = ms + 5 * minute;
+        plan.add((id: breakId(f, 1), when: f, slot: ms, title: 'Still sitting?', body: body(ms)));
+      }
     }
   }
+  return plan;
+}
+
+/// Brings the scheduled break reminders in line with [planBreaks], touching only what changed.
+Future<void> syncBreaks(Desk d) async {
+  if (!systemReady) return;
+  final p = d.prefs, vibrate = p['vibrate'] == 1, fullScreen = p['fullScreen'] == 1;
+  final details = _details(vibrate: vibrate, fullScreen: fullScreen);
+  final exact = await android?.canScheduleExactNotifications() ?? false;
+  final mode = exact ? AndroidScheduleMode.exactAllowWhileIdle : AndroidScheduleMode.inexactAllowWhileIdle;
+  await syncRange(breakIds, [
+    for (final b in planBreaks(d, DateTime.now().millisecondsSinceEpoch))
+      // The #fragment carries what the plugin doesn't report back (time, channel, full screen, exactness);
+      // links ignore it.
+      if ('mytrack://break?at=${b.slot}#${b.when}.${vibrate ? 1 : 0}${fullScreen ? 1 : 0}${exact ? 1 : 0}'
+          case final payload)
+        (
+          id: b.id,
+          title: b.title,
+          body: b.body,
+          payload: payload,
+          schedule: () => notes.zonedSchedule(
+            id: b.id,
+            scheduledDate: tz.TZDateTime.fromMillisecondsSinceEpoch(tz.UTC, b.when),
+            notificationDetails: details,
+            androidScheduleMode: mode,
+            title: b.title,
+            body: b.body,
+            payload: payload,
+          ),
+        ),
+  ]);
 }

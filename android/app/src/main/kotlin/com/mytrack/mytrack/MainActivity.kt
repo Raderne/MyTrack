@@ -1,6 +1,8 @@
 package com.mytrack.mytrack
 
 import android.app.NotificationManager
+import android.app.PendingIntent
+import com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver
 import android.content.Intent
 import android.media.AudioManager
 import android.media.ToneGenerator
@@ -47,6 +49,14 @@ class MainActivity : FlutterActivity() {
                 )
                 else -> result.notImplemented()
             }
+        }
+        // lib/core/system.dart syncRange: which notification ids still have their alarm. flutter_local_notifications'
+        // own list outlives a force stop, which wipes the alarms (and their PendingIntents).
+        MethodChannel(engine.dartExecutor.binaryMessenger, "mytrack/alarms").setMethodCallHandler { call, result ->
+            if (call.method != "armed") return@setMethodCallHandler result.notImplemented()
+            val probe = Intent(this, ScheduledNotificationReceiver::class.java)
+            val flags = PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+            result.success((call.arguments as List<*>).filterIsInstance<Int>().filter { PendingIntent.getBroadcast(this, it, probe, flags) != null })
         }
         // Desk Breaks countdown beeps (lib/core/system.dart beep), on the media volume.
         MethodChannel(engine.dartExecutor.binaryMessenger, "mytrack/sound").setMethodCallHandler { call, result ->

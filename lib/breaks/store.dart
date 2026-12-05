@@ -5,6 +5,7 @@ import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
 import '../core/backup.dart';
+import '../core/system.dart' show systemReady;
 import 'logic.dart';
 import 'system.dart';
 
@@ -110,7 +111,18 @@ class Desk extends ChangeNotifier {
     sync();
   }
 
-  void sync() => syncBreaks(this).catchError((Object e) => debugPrint('breaks sync failed: $e'));
+  Timer? _soon;
+  Future<void> _syncing = Future.value();
+
+  /// Resyncs reminders 400 ms after the last change, so tapping three work days is one resync, not three; and one
+  /// at a time, so a slow resync never interleaves with the next.
+  void sync() {
+    if (!systemReady) return; // also keeps tests free of pending timers
+    _soon?.cancel();
+    _soon = Timer(const Duration(milliseconds: 400), () {
+      _syncing = _syncing.then((_) => syncBreaks(this)).catchError((Object e) => debugPrint('breaks sync failed: $e'));
+    });
+  }
 
   Sched get sched => Sched(
     every: prefs['every']!,
