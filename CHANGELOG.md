@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-05
+
 ### Added
 
 - Desk Breaks: a countdown between moves to get into position (10 s by default; Off to 30 s under Schedule › Get ready between moves). "Start now" skips it.
