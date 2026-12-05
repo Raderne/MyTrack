@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Desk Breaks: a countdown between moves to get into position (10 s by default; Off to 30 s under Schedule › Get ready between moves). "Start now" skips it.
 - Desk Breaks: beeps for the last 3 seconds of a hold or a get-ready countdown, with a longer beep at zero. They play on the media volume and can be turned off under You › Countdown beeps.
 
+### Changed
+
+- Bad Habits streak widget: rose with a "… to go" line while the habit still has time left to beat its bar, back to indigo once it's beaten.
+
 ### Fixed
 
 - Desk Breaks: the full-screen reminder now opens over the lock screen as soon as it fires, instead of staying behind it. When Android 14+ hasn't allowed full-screen notifications for MyTrack, Breaks › Today and You show an "Allow full-screen reminders" card that opens the right switch in Settings.

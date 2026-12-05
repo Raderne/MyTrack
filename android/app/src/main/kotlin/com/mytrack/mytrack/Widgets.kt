@@ -15,6 +15,7 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.View
@@ -130,6 +131,13 @@ private fun elapsed(v: RemoteViews, textId: Int, chronoId: Int, h: Habit, now: L
 
 /** The habit a single-habit widget shows: the one picked for it, or the first habit if it was never
  *  picked or has been deleted. Null (the "add a habit" state) when there are no habits. */
+/** When widgets next need redrawing: the next minute, or sooner when a habit beats its bar before then. */
+fun nextTick(habits: List<Habit>, now: Long): Long {
+    val minute = (now / MINUTE + 1) * MINUTE
+    val beat = habits.mapNotNull { h -> h.target?.let { h.last + it + 1 } }.filter { it > now }.minOrNull()
+    return min(minute, beat ?: minute)
+}
+
 fun pick(habits: List<Habit>, chosen: Int): Habit? = habits.firstOrNull { it.id == chosen } ?: habits.firstOrNull()
 
 abstract class MyTrackWidget : HomeWidgetProvider() {
@@ -149,16 +157,18 @@ abstract class MyTrackWidget : HomeWidgetProvider() {
             if (!empty) fill(ctx, v, s, h, now)
             mgr.updateAppWidget(id, v)
         }
-        if (ids.isNotEmpty()) tick(ctx, ids)
+        if (ids.isNotEmpty()) tick(ctx, ids, nextTick(s.habits, now))
     }
 
-    /** Re-run onUpdate at the next minute. RTC (not _WAKEUP): a sleeping phone isn't woken just for this. */
-    private fun tick(ctx: Context, ids: IntArray) {
+    /** Re-run onUpdate at [at]. Exact, or a bar beaten mid-minute shows up to ~1.5 min late (inexact alarms get a
+     *  window); RTC (not _WAKEUP): a sleeping phone isn't woken just for this. */
+    private fun tick(ctx: Context, ids: IntArray, at: Long) {
         val i = Intent(ctx, javaClass).setAction(AppWidgetManager.ACTION_APPWIDGET_UPDATE)
             .putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids)
         val pi = PendingIntent.getBroadcast(ctx, 0, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        val next = (System.currentTimeMillis() / MINUTE + 1) * MINUTE
-        ctx.getSystemService(AlarmManager::class.java).set(AlarmManager.RTC, next, pi)
+        val am = ctx.getSystemService(AlarmManager::class.java)
+        if (Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()) am.setExact(AlarmManager.RTC, at, pi)
+        else am.set(AlarmManager.RTC, at, pi)
     }
 }
 
@@ -181,8 +191,13 @@ class StreakWidget : MyTrackWidget() {
     override val layout = R.layout.widget_streak
     override fun fill(ctx: Context, v: RemoteViews, s: WidgetState, h: Habit?, now: Long) {
         h!!
-        v.setImageViewBitmap(R.id.flame, glyph(ctx, FLAME, 30f, 0xFFE7E5FE.toInt(), fill = true))
+        // Rose while there's still a bar to beat (the app's "left or it's a fail" color), indigo once it's beaten.
+        val toGo = h.target != null && !h.beat(now)
+        v.setInt(R.id.root, "setBackgroundResource", if (toGo) R.drawable.w_rose else R.drawable.w_section)
+        v.setImageViewBitmap(R.id.flame, glyph(ctx, FLAME, 30f, if (toGo) FAIL else 0xFFE7E5FE.toInt(), fill = true))
         v.setTextViewText(R.id.streak, "${h.streak(now)}")
+        v.setTextViewText(R.id.status, h.shortStatus(now))
+        v.setTextColor(R.id.status, h.color(now))
         elapsed(v, R.id.time, R.id.chrono, h, now, s.seconds, short = true)
         v.setTextViewText(R.id.name, h.name)
         v.setOnClickPendingIntent(R.id.body, link(ctx, "open", h.id))
