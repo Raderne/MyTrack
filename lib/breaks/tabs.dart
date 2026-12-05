@@ -68,43 +68,8 @@ class BreaksPage extends StatelessWidget {
           ),
         ),
       ),
-      Container(
-        padding: const EdgeInsets.all(4),
-        margin: const EdgeInsets.only(bottom: 16),
-        decoration: BoxDecoration(
-          color: surface,
-          borderRadius: BorderRadius.circular(22),
-          border: Border.all(color: n800),
-        ),
-        child: Row(
-          children: [
-            for (final (i, l) in ['Today', 'Moves', 'Schedule'].indexed)
-              Expanded(
-                child: Semantics(
-                  selected: view == i,
-                  button: true,
-                  child: Material(
-                    color: view == i ? a900 : Colors.transparent,
-                    shape: StadiumBorder(side: BorderSide(color: view == i ? accent : Colors.transparent)),
-                    child: InkWell(
-                      customBorder: const StadiumBorder(),
-                      onTap: () => breaksView.value = i,
-                      child: SizedBox(
-                        height: 34,
-                        child: Center(
-                          child: Text(
-                            l,
-                            style: ts(13, w: w5, c: view == i ? a200 : n400),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ),
+      Segmented(const ['Today', 'Moves', 'Schedule'], selected: view, onTap: (i) => breaksView.value = i),
+      const SizedBox(height: 16),
       ...switch (view) {
         1 => _moves(context),
         2 => _schedule(context),
@@ -693,6 +658,9 @@ void _choose(BuildContext context, String title, String key, List<int> values, S
 
 String _readyText(int s) => s == 0 ? 'Off' : '$s s';
 
+/// The reminder intervals offered, in minutes; 2 only in debug builds, to test reminders without waiting.
+const _every = [if (kDebugMode) 2, 30, 45, 50, 60, 90];
+
 List<Widget> _schedule(BuildContext context) {
   final s = desk.sched;
   final per = movesFor(desk.moves, DateTime.now(), 0, s.perBreak);
@@ -733,13 +701,21 @@ List<Widget> _schedule(BuildContext context) {
       child: Text(schedSummary(s), style: ts(12, c: a200, h: 1.5)),
     ),
     label('Remind me every'),
-    Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      children: [
-        for (final m in [if (kDebugMode) 2, 30, 45, 50, 60, 90]) // 2: debug builds only, to test reminders
-          Pill('$m min', on: s.every == m, onTap: () => desk.setPref('every', m)),
-      ],
+    Segmented(
+      [for (final m in _every) '$m'],
+      selected: _every.indexOf(s.every),
+      dim: {if (kDebugMode) 0},
+      onTap: (i) => desk.setPref('every', _every[i]),
+    ),
+    Padding(
+      padding: const EdgeInsets.fromLTRB(4, 6, 4, 0),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text('minutes', style: ts(11.5, c: n500)),
+          Text('${perDay(s)} breaks a day', style: ts(11.5, c: n500)),
+        ],
+      ),
     ),
     label('Work days'),
     Row(

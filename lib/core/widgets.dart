@@ -81,8 +81,11 @@ class Pill extends StatelessWidget {
       child: Container(
         height: h,
         padding: EdgeInsets.symmetric(horizontal: px),
-        alignment: Alignment.center,
-        child: Text(label, style: ts(fs, c: on ? a200 : n300)),
+        // widthFactor 1: hug the label in a Wrap; under Expanded the tight width still centers it.
+        child: Center(
+          widthFactor: 1,
+          child: Text(label, style: ts(fs, c: on ? a200 : n300)),
+        ),
       ),
     ),
   );
@@ -224,3 +227,51 @@ Widget groupLabel(String title) => Padding(
     style: ts(11, w: w5, c: n400, ls: 0.07),
   ),
 );
+
+/// A row of equal options in one track, the chosen one outlined; the Breaks tab's view switch and its interval picker.
+class Segmented extends StatelessWidget {
+  const Segmented(this.labels, {super.key, required this.selected, required this.onTap, this.dim = const {}});
+  final List<String> labels;
+  final int selected;
+  final void Function(int i) onTap;
+
+  /// Indexes drawn in a muted color (a debug-only choice).
+  final Set<int> dim;
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(4),
+    decoration: BoxDecoration(
+      color: surface,
+      borderRadius: BorderRadius.circular(22),
+      border: Border.all(color: n800),
+    ),
+    child: Row(
+      children: [
+        for (final (i, l) in labels.indexed)
+          Expanded(
+            child: Semantics(
+              selected: selected == i,
+              button: true,
+              child: Material(
+                color: selected == i ? a900 : Colors.transparent,
+                shape: StadiumBorder(side: BorderSide(color: selected == i ? accent : Colors.transparent)),
+                child: InkWell(
+                  customBorder: const StadiumBorder(),
+                  onTap: () => onTap(i),
+                  child: SizedBox(
+                    height: 34,
+                    child: Center(
+                      child: Text(
+                        l,
+                        style: ts(13, w: w5, c: selected == i ? a200 : (dim.contains(i) ? n600 : n400)),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
+}
