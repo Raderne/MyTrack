@@ -30,6 +30,13 @@ void main() {
     expect(movesFor([], fri, 0, 3), isEmpty);
   });
 
+  test('"All" (0) moves per break is every move in rotation, in the user\'s order', () {
+    final ms = [for (var i = 0; i < 9; i++) Move(id: i, name: 'm$i', area: 'Core', amount: 10, on: i != 4)];
+    for (var i = 0; i < 4; i++) {
+      expect(movesFor(ms, fri, i, 0).map((m) => m.id), [0, 1, 2, 3, 5, 6, 7, 8], reason: 'break $i');
+    }
+  });
+
   test('today: done, skipped, missed, next, later', () {
     final slots = s.slotsOn(fri).map((d) => d.millisecondsSinceEpoch).toList();
     final now = slots[3] - 10 * minute; // 11:20

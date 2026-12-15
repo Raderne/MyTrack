@@ -114,11 +114,11 @@ class Sched {
 int dayNo(DateTime d) => DateTime.utc(d.year, d.month, d.day).millisecondsSinceEpoch ~/ day;
 
 /// The moves for break [i] of the day [d]: walks the rotation so each break starts where the last left off.
-/// Deterministic, so the notification and the break screen agree without storing anything.
+/// Deterministic, so the notification and the break screen agree without storing anything. [count] 0: every move.
 List<Move> movesFor(List<Move> moves, DateTime d, int i, int count) {
   final pool = moves.where((m) => m.on).toList();
   if (pool.isEmpty) return [];
-  final n = min(count, pool.length), from = (dayNo(d) * 7 + i) * n;
+  final n = count < 1 ? pool.length : min(count, pool.length), from = (dayNo(d) * 7 + i) * n;
   final picks = [for (var k = 0; k < n; k++) (from + k) % pool.length]..sort();
   return [for (final k in picks) pool[k]]; // always in the user's order, even when the turn wraps around
 }

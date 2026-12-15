@@ -502,7 +502,7 @@ List<Widget> _moves(BuildContext context) {
       margin: const EdgeInsets.only(bottom: 14),
       decoration: BoxDecoration(color: a900, borderRadius: BorderRadius.circular(14)),
       child: Text(
-        '$on in rotation · ${desk.sched.perBreak} per break, always in this order. '
+        '$on in rotation · ${_perText(desk.sched.perBreak).toLowerCase()} per break, always in this order. '
         'Drag ⋮⋮ to reorder, tap a move to change it.',
         style: ts(12, c: a200, h: 1.5),
       ),
@@ -658,6 +658,9 @@ void _choose(BuildContext context, String title, String key, List<int> values, S
 
 String _readyText(int s) => s == 0 ? 'Off' : '$s s';
 
+/// Moves per break: 0 is every move in rotation.
+String _perText(int n) => n == 0 ? 'All' : '$n';
+
 /// The reminder intervals offered, in minutes; 2 only in debug builds, to test reminders without waiting.
 const _every = [if (kDebugMode) 2, 30, 45, 50, 60, 90];
 
@@ -713,7 +716,7 @@ List<Widget> _schedule(BuildContext context) {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Text('minutes', style: ts(11.5, c: n500)),
-          Text('${perDay(s)} breaks a day', style: ts(11.5, c: n500)),
+          Text('${perDay(s)} break${perDay(s) == 1 ? '' : 's'} a day', style: ts(11.5, c: n500)),
         ],
       ),
     ),
@@ -759,8 +762,8 @@ List<Widget> _schedule(BuildContext context) {
           row(
             'Moves per break',
             'Picked from your rotation',
-            '${s.perBreak} · ${aboutMin(per).toLowerCase()}',
-            () => _choose(context, 'Moves per break', 'perBreak', [1, 2, 3, 4, 5], (n) => '$n'),
+            '${_perText(s.perBreak)} · ${aboutMin(per).toLowerCase()}',
+            () => _choose(context, 'Moves per break', 'perBreak', [1, 2, 3, 4, 5, 0], _perText),
           ),
           rule,
           row(

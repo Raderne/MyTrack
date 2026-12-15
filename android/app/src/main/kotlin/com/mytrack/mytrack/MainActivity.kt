@@ -8,6 +8,10 @@ import android.media.AudioManager
 import android.media.ToneGenerator
 import android.os.Build
 import android.os.Bundle
+import android.os.VibrationAttributes
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
 import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -58,10 +62,13 @@ class MainActivity : FlutterActivity() {
             val flags = PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
             result.success((call.arguments as List<*>).filterIsInstance<Int>().filter { PendingIntent.getBroadcast(this, it, probe, flags) != null })
         }
-        // Desk Breaks countdown beeps (lib/core/system.dart beep), on the media volume.
+        // Desk Breaks countdown beeps (lib/core/system.dart beep), on the media volume, and the reminder's buzz.
         MethodChannel(engine.dartExecutor.binaryMessenger, "mytrack/sound").setMethodCallHandler { call, result ->
-            if (call.method != "beep") return@setMethodCallHandler result.notImplemented()
-            tones.startTone(ToneGenerator.TONE_PROP_BEEP, call.arguments as Int)
+            when (call.method) {
+                "beep" -> tones.startTone(ToneGenerator.TONE_PROP_BEEP, call.arguments as Int)
+                "buzz" -> buzz()
+                else -> return@setMethodCallHandler result.notImplemented()
+            }
             result.success(null)
         }
     }
@@ -83,6 +90,21 @@ class MainActivity : FlutterActivity() {
         if (i?.action == "SELECT_NOTIFICATION" && i.getStringExtra("payload")?.startsWith("mytrack://break") == true) {
             overLock(true)
         }
+    }
+
+    /** Two short pulses. Alarm usage (API 33+), like the reminder's notification, so silent mode doesn't swallow it. */
+    private fun buzz() {
+        val v = if (Build.VERSION.SDK_INT >= 31) getSystemService(VibratorManager::class.java).defaultVibrator
+        else @Suppress("DEPRECATION") getSystemService(Vibrator::class.java)
+        val timings = longArrayOf(0, 90, 110, 90)
+        if (!v.hasVibrator()) return
+        if (Build.VERSION.SDK_INT < 26) {
+            @Suppress("DEPRECATION") v.vibrate(timings, -1)
+            return
+        }
+        val pulses = VibrationEffect.createWaveform(timings, -1)
+        if (Build.VERSION.SDK_INT >= 33) v.vibrate(pulses, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ALARM))
+        else v.vibrate(pulses)
     }
 
     private fun overLock(on: Boolean) {

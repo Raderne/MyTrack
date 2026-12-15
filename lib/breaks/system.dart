@@ -21,6 +21,8 @@ NotificationDetails _details({required bool vibrate, required bool fullScreen}) 
     category: AndroidNotificationCategory.alarm,
     fullScreenIntent: fullScreen,
     color: const Color(0xFF9184D9),
+    // A break counts as missed after 30 min, so its reminder goes too: ignored ones don't pile up in the tray.
+    timeoutAfter: 30 * 60 * 1000,
     // ponytail: every button opens the app (showsUserInterface); handling them in the background would need its
     // own isolate with database access.
     actions: const [
@@ -82,9 +84,9 @@ Future<void> syncBreaks(Desk d) async {
   final mode = exact ? AndroidScheduleMode.exactAllowWhileIdle : AndroidScheduleMode.inexactAllowWhileIdle;
   await syncRange(breakIds, [
     for (final b in planBreaks(d, DateTime.now().millisecondsSinceEpoch))
-      // The #fragment carries what the plugin doesn't report back (time, channel, full screen, exactness);
+      // The #fragment carries what the plugin doesn't report back (time, channel, full screen, exactness, t: expires);
       // links ignore it.
-      if ('mytrack://break?at=${b.slot}#${b.when}.${vibrate ? 1 : 0}${fullScreen ? 1 : 0}${exact ? 1 : 0}'
+      if ('mytrack://break?at=${b.slot}#${b.when}.${vibrate ? 1 : 0}${fullScreen ? 1 : 0}${exact ? 1 : 0}t'
           case final payload)
         (
           id: b.id,

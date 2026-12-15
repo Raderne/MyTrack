@@ -10,6 +10,8 @@
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
     <!-- Desk Breaks: the alarm-style reminder that opens over the lock screen (granted by default outside Google Play) -->
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <!-- Desk Breaks: the short buzz when the full-screen reminder opens (granted at install, no prompt) -->
+    <uses-permission android:name="android.permission.VIBRATE" />
     <application
         android:label="MyTrack"
         android:name="${applicationName}"
@@ -64,9 +66,9 @@
         <activity android:name=".WidgetConfig" android:exported="true" android:theme="@android:style/Theme.Translucent.NoTitleBar">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" /></intent-filter>
         </activity>
-        <!-- flutter_local_notifications: scheduled notifications, rescheduled after reboot -->
+        <!-- flutter_local_notifications: scheduled notifications, rescheduled after reboot (BootReceiver: overdue ones pruned first) -->
         <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />
-        <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">
+        <receiver android:exported="false" android:name=".BootReceiver">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />

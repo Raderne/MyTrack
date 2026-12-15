@@ -67,6 +67,28 @@ void main() {
     await t.pumpWidget(const SizedBox()); // drop BreakRun's timer
   });
 
+  testWidgets('the reminder is one big Start, no move list, and Start opens the whole break', (t) async {
+    t.view.physicalSize = const Size(360, 760);
+    t.view.devicePixelRatio = 1;
+    await t.runAsync(() => desk.init(path: '${Directory.systemTemp.createTempSync('breaks').path}/t.db', tick: false));
+    final at = DateTime.now().millisecondsSinceEpoch, ms = [...desk.moves, ...desk.moves.take(4)]; // 9 moves
+    await t.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (c) => TextButton(onPressed: () => openReminder(c, at, ms), child: const Text('fire')),
+        ),
+      ),
+    );
+    await t.tap(find.text('fire'));
+    await t.pumpAndSettle();
+    expect(t.takeException(), isNull);
+    expect(find.text('Push-ups'), findsNothing);
+    await t.tap(find.text('Start'));
+    await t.pumpAndSettle();
+    expect(find.text('Move 1 of 9'), findsOneWidget);
+    await t.pumpWidget(const SizedBox()); // drop BreakRun's timer
+  });
+
   testWidgets('a finished break is logged and a new move saves', (t) async {
     t.view.physicalSize = const Size(360, 760);
     t.view.devicePixelRatio = 1;

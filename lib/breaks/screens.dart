@@ -254,12 +254,11 @@ class Reminder extends StatefulWidget {
 }
 
 class _ReminderState extends State<Reminder> {
-  late var moves = widget.moves;
-
   @override
   void initState() {
     super.initState();
     showOverLock(true);
+    if (desk.prefs['vibrate'] == 1) buzz(); // follows You › "Vibrate with reminder"
   }
 
   @override
@@ -268,20 +267,17 @@ class _ReminderState extends State<Reminder> {
     super.dispose();
   }
 
-  void _shuffle() {
-    final pool = desk.moves.where((m) => m.on).toList()..shuffle();
-    setState(() => moves = inOrder(desk.moves, pool.take(max(1, moves.length)))); // other moves, same order
-  }
-
   void _then(void Function(BuildContext) f) {
     final nav = Navigator.of(context);
     nav.pop();
     f(nav.context);
   }
 
+  // Design A (claude.ai artifact "Break reminder designs"): one big Start you can't miss from across the desk.
+  // The moves themselves show once the break starts.
   @override
   Widget build(BuildContext context) {
-    final t = DateTime.fromMillisecondsSinceEpoch(widget.at);
+    final t = DateTime.fromMillisecondsSinceEpoch(widget.at), ms = widget.moves;
     return Scaffold(
       body: Container(
         decoration: const BoxDecoration(
@@ -293,8 +289,6 @@ class _ReminderState extends State<Reminder> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Icon(Ph.alarm, size: 28, color: a300),
-                const SizedBox(height: 10),
                 Text(
                   clock(t),
                   textAlign: TextAlign.center,
@@ -304,57 +298,13 @@ class _ReminderState extends State<Reminder> {
                 Text(
                   'Time to move',
                   textAlign: TextAlign.center,
-                  style: ts(22, w: w5),
+                  style: ts(15, c: n300),
                 ),
-                const SizedBox(height: 6),
-                Text(
-                  '${desk.sched.every} min at the desk. ${aboutMin(moves)}, no equipment.',
-                  textAlign: TextAlign.center,
-                  style: ts(13, c: n300),
-                ),
-                const SizedBox(height: 24),
                 Expanded(
-                  child: ListView(
-                    children: [
-                      for (final m in moves)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 8),
-                          child: Card2(
-                            pad: const EdgeInsets.all(12),
-                            child: Row(
-                              children: [
-                                Container(
-                                  width: 40,
-                                  height: 40,
-                                  decoration: BoxDecoration(color: a900, borderRadius: BorderRadius.circular(12)),
-                                  child: Icon(areaIcon(m), size: 20, color: a300),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Text(m.name, style: ts(14, w: w5)),
-                                ),
-                                Text(m.amountText, style: ts(13, c: a300)),
-                              ],
-                            ),
-                          ),
-                        ),
-                      Center(
-                        child: TextButton.icon(
-                          onPressed: _shuffle,
-                          icon: const Icon(Ph.shuffle, size: 16),
-                          label: const Text('Shuffle moves'),
-                          style: TextButton.styleFrom(foregroundColor: a300),
-                        ),
-                      ),
-                    ],
+                  child: Center(
+                    child: _StartRing(ms, onTap: ms.isEmpty ? null : () => _then((c) => startBreak(c, widget.at, ms))),
                   ),
                 ),
-                Primary(
-                  'Start break',
-                  icon: Ph.play,
-                  onTap: moves.isEmpty ? null : () => _then((c) => startBreak(c, widget.at, moves)),
-                ),
-                const SizedBox(height: 10),
                 Row(
                   children: [
                     Expanded(
@@ -387,6 +337,78 @@ class _ReminderState extends State<Reminder> {
       ),
     );
   }
+}
+
+/// The reminder's Start: a big round button in a ring split by move, longer moves taking longer arcs.
+class _StartRing extends StatelessWidget {
+  const _StartRing(this.moves, {required this.onTap});
+  final List<Move> moves;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    label: 'Start break, ${aboutMin(moves).toLowerCase()}',
+    excludeSemantics: true,
+    child: SizedBox.square(
+      dimension: 232,
+      child: CustomPaint(
+        painter: _Arcs([for (final m in moves) m.secs]),
+        child: Center(
+          child: Material(
+            color: a900,
+            shape: const CircleBorder(),
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: onTap,
+              child: SizedBox.square(
+                dimension: 188,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Icon(Ph.play, size: 44, color: a200),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Start',
+                      style: ts(24, w: w5, c: a200),
+                    ),
+                    Text('${breakMin(moves)} min', style: ts(13, c: n300)),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class _Arcs extends CustomPainter {
+  const _Arcs(this.secs);
+  final List<int> secs;
+
+  @override
+  void paint(Canvas c, Size s) {
+    final total = secs.fold(0, (n, x) => n + x);
+    if (total == 0) return;
+    final r = Rect.fromCircle(center: s.center(Offset.zero), radius: s.width / 2 - 4);
+    final gap = secs.length > 1 ? 0.13 : 0.0,
+        p = Paint()
+          ..color = accent
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 7
+          ..strokeCap = StrokeCap.round;
+    var a = -pi / 2;
+    for (final x in secs) {
+      final sweep = 2 * pi * x / total;
+      c.drawArc(r, a + gap / 2, max(0.01, sweep - gap), false, p);
+      a += sweep;
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Arcs old) => old.secs.join() != secs.join();
 }
 
 /// Edits [move], or adds a new one when it's null.

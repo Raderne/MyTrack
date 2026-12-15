@@ -120,5 +120,8 @@ Future<void> askFullScreen() =>
 
 const _sound = MethodChannel('mytrack/sound');
 
+/// Two short vibration pulses (MainActivity), e.g. as the break reminder comes up.
+Future<void> buzz() => _sound.invokeMethod('buzz').catchError((Object _) => null);
+
 /// A short beep on the media volume; [long] for the last one of a countdown.
 Future<void> beep({bool long = false}) => _sound.invokeMethod('beep', long ? 450 : 120).catchError((Object _) => null);

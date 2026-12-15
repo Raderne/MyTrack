@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-15
+
+### Added
+
+- Desk Breaks: "All" under Schedule › Moves per break, so every move in your rotation comes up in every break. Before, a break picked at most 5.
+
+### Changed
+
+- Desk Breaks: the full-screen reminder is now one big round Start button, with the break's length under it. The ring around it is split by move. The move list and Shuffle are gone from the reminder; the moves show once the break starts. It gives two short buzzes as it opens, when "Vibrate with reminder" is on.
+
+### Fixed
+
+- Reminders no longer pile up after the phone was switched off: on start-up only the latest missed reminder of each kind comes, and none for a break already missed (over 30 min). A break reminder left unanswered also clears itself after 30 min.
+- Desk Breaks: "1 break a day" instead of "1 breaks a day".
+
 ## [1.2.0] - 2026-12-05
 
 ### Added
