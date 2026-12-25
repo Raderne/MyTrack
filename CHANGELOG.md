@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A new look for the whole app: every part has its own colour (lilac for habits, orange for breaks), one big number to
+  read at a glance, larger text and more room.
+- Today shows the next break and your habits as large blocks; a habit's block fills up on the way to your best.
+- Habit and reminder settings, and backup, open as pages of their own from You.
+- Friendlier words: "gaps" instead of intervals, and no more "pass" and "fail".
+
 ## [1.3.0] - 2026-12-15
 
 ### Added

@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../core/format.dart';
 import '../core/ph.dart';
 import '../core/theme.dart';
 import '../core/widgets.dart';
@@ -98,398 +99,364 @@ class _Frame extends CustomPainter {
   bool shouldRepaint(_Frame o) => o.row != row || o.col != col || o.img != img;
 }
 
-Color statusColor(HabitView v) => v.target == null ? n400 : (v.beat ? a300 : fail);
-
 // ——— pages ———
 
-/// The Habits tab.
+/// The Habits tab: a block per habit, and Dr. Layla on what comes next.
 class Home extends StatelessWidget {
   const Home({super.key});
   @override
   Widget build(BuildContext context) {
     final views = store.views;
-    return page([
-      pageTitle(
-        '${views.length} habit${views.length == 1 ? '' : 's'} tracked',
-        'Habits',
-        trailing: SizedBox.square(
-          dimension: 40,
-          child: IconButton.outlined(
-            tooltip: 'Add a habit',
-            onPressed: () => openAdd(context),
-            style: IconButton.styleFrom(
-              side: const BorderSide(color: divider),
-              foregroundColor: text,
+    return BlockPage(
+      head: pageTitle('Habits', trailing: RoundButton(Ph.plus, 'Add a habit', () => openAdd(context))),
+      blocks: [
+        for (final (i, v) in views.indexed) habitBlock(context, v, i, size: views.length > 1 ? 84 : 112, since: true),
+        Block.sheet(pad: const EdgeInsets.fromLTRB(24, 28, 0, 0), child: _Next(views)),
+      ],
+    );
+  }
+}
+
+/// One habit's clock as a block that fills up on the way to the bar. [i] is its place in the stack.
+Block habitBlock(BuildContext context, HabitView v, int i, {double size = 78, bool since = false}) => Block(
+  color: i.isOdd ? lilac.alt : lilac.field,
+  pct: v.target == null ? null : v.pct, // a first gap has nothing to fill up to
+  onTap: () => openDetail(context, v.habit.id),
+  child: Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Row(
+        children: [
+          Icon(iconOf(v.habit.icon), size: 24),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              v.habit.name,
+              style: ts(19, w: w7),
+              overflow: TextOverflow.ellipsis,
             ),
-            icon: const Icon(Ph.plus, size: 18),
           ),
+          const Icon(Ph.caretRight, size: 20),
+        ],
+      ),
+      SizedBox(height: since ? 20 : 12),
+      Big(fmt(v.el), size: size),
+      if (since) ...[const SizedBox(height: 10), Text('since ${_since(v)}', style: ts(17, w: w5))],
+      SizedBox(height: since ? 18 : 12),
+      SizedBox(
+        width: double.infinity,
+        child: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          spacing: 12,
+          children: [
+            Text(v.statusText, style: ts(16, w: w7)),
+            if (v.target != null) Text(v.targetText, style: ts(16, w: w7)),
+          ],
         ),
       ),
-      Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        margin: const EdgeInsets.only(bottom: 16),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: n800),
-          gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [a900, surface]),
+    ],
+  ),
+);
+
+/// "Tuesday, 7:43 AM", or "Nov 17, 7:43 AM" once that's more than a week back.
+String _since(HabitView v) {
+  final d = DateTime.fromMillisecondsSinceEpoch(v.habit.slips.last);
+  final time = shortStamp(d).split(' ').skip(1).join(' ');
+  return '${v.el < 7 * 24 * hour ? weekdays[d.weekday - 1] : shortDate(d)}, $time';
+}
+
+/// The foot of the Habits tab: what beats the bar next, said by Dr. Layla.
+class _Next extends StatelessWidget {
+  const _Next(this.views);
+  final List<HabitView> views;
+  @override
+  Widget build(BuildContext context) {
+    final n = views.where((v) => v.beat).length, bar = store.prefs['beatBest']! ? 'best' : 'last gap';
+    final (mood, title, sub) = switch (views) {
+      [] => (Mood.idle, 'Start your first clock', 'Tap + and add something you want to do less.'),
+      [final v] when v.target == null => (Mood.okay, 'Your clock is running', 'This first gap sets the bar to beat.'),
+      [final v] when v.beat => (Mood.cheer, 'You beat your $bar', 'That makes ${v.streak} in a row. Keep going.'),
+      [final v] => (
+        Mood.wag,
+        'Make every gap longer',
+        v.streak == 0
+            ? 'Get past ${fmt(v.target!)} and you start a new streak.'
+            : 'Get past ${fmt(v.target!)} and you have ${v.streak + 1} in a row.',
+      ),
+      _ when n == views.length => (Mood.cheer, 'All past your $bar', 'Every minute now makes it longer.'),
+      _ when n == 0 => (Mood.wag, 'Make every gap longer', 'None of your ${views.length} habits is past its $bar yet.'),
+      _ => (Mood.thumbs, '$n of ${views.length} past your $bar', 'The rest are still on the way.'),
+    };
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(right: 24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: ts(28, w: w8, ls: -0.02, h: 1.08)),
+              const SizedBox(height: 8),
+              Text(sub, style: ts(17, c: n300, h: 1.4)),
+            ],
+          ),
         ),
+        // Only the lower part of the sprite's cell takes room; her STOP sign may reach up beside the text.
+        SizedBox(
+          height: 160,
+          child: OverflowBox(
+            alignment: Alignment.bottomRight,
+            minWidth: 0,
+            minHeight: 0,
+            maxWidth: 64 * 5,
+            maxHeight: 48 * 5,
+            // The cell is wider than she is; this brings her to the screen's edge.
+            child: Transform.translate(offset: const Offset(50, 0), child: Doctor(mood, scale: 5)),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Bad Habits' blocks on the Today feed: every clock.
+List<Block> habitsToday(BuildContext context) {
+  final views = store.views;
+  if (views.isEmpty) {
+    return [
+      Block(
+        onTap: () => openAdd(context),
         child: Row(
           children: [
-            Doctor(switch (views.where((v) => v.beat).length) {
-              _ when views.isEmpty => Mood.idle,
-              final n when n == views.length => Mood.cheer,
-              0 => Mood.wag,
-              _ => Mood.thumbs,
-            }),
-            const SizedBox(width: 12),
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '${views.where((v) => v.beat).length}/${views.length}',
-                    style: ts(26, w: w5, c: a300).copyWith(fontFeatures: tabular),
-                  ),
-                  Text(
-                    'have already beaten their ${store.prefs['beatBest']! ? 'best' : 'last interval'}. '
-                    'The rest fail if you slip now.',
-                    style: ts(12, c: n300, h: 1.35),
-                  ),
-                ],
-              ),
+              child: Text('Track something you want to do less', style: ts(22, w: w8, ls: -0.01, h: 1.15)),
             ),
+            const SizedBox(width: 16),
+            const Icon(Ph.plus, size: 24),
           ],
         ),
       ),
-      if (views.isEmpty)
-        Padding(
-          padding: const EdgeInsets.only(top: 24),
-          child: Text('Nothing tracked yet. Tap + to start a clock.', style: ts(13, c: n500)),
-        ),
-      for (final v in views) Padding(padding: const EdgeInsets.only(bottom: 10), child: HabitCard(v)),
-    ]);
+    ];
   }
+  return [for (final (i, v) in views.indexed) habitBlock(context, v, i, size: views.length > 1 ? 60 : 78)];
 }
 
-/// One habit's clock. [compact] puts the clock beside the name, for the Today feed.
-class HabitCard extends StatelessWidget {
-  const HabitCard(this.v, {super.key, this.compact = false});
-  final HabitView v;
-  final bool compact;
-  @override
-  Widget build(BuildContext context) {
-    final clock = Text(
-      fmt(v.el),
-      style: ts(compact ? 20 : 26, w: w5, ls: -0.02).copyWith(fontFeatures: tabular),
-    );
-    return Card2(
-      pad: compact ? const EdgeInsets.fromLTRB(16, 12, 16, 12) : const EdgeInsets.fromLTRB(16, 14, 16, 13),
-      onTap: () => openDetail(context, v.habit.id),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: compact ? 28 : 32,
-                height: compact ? 28 : 32,
-                decoration: BoxDecoration(color: a900, borderRadius: BorderRadius.circular(compact ? 9 : 10)),
-                child: Icon(iconOf(v.habit.icon), size: compact ? 15 : 17, color: a300),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  v.habit.name,
-                  style: ts(14, w: w5),
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              if (compact)
-                clock
-              else ...[
-                const Icon(PhFill.flame, size: 13, color: accent),
-                const SizedBox(width: 3),
-                Text('${v.streak}', style: ts(13, c: n400)),
-              ],
-            ],
-          ),
-          if (!compact) ...[const SizedBox(height: 10), clock],
-          const SizedBox(height: 8),
-          Bar(v.pct),
-          const SizedBox(height: 8),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Flexible(
-                child: Text(v.statusText, style: ts(11.5, c: statusColor(v))),
-              ),
-              Text(v.targetText, style: ts(11.5, c: n500)),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
+(int pass, int all) _tally() {
+  final o = [for (final v in store.views) ...v.outcomes];
+  return (o.where((x) => x).length, o.length);
 }
 
-/// Bad Habits' piece of the Today feed: every clock, compact. [more] opens the Habits tab.
-List<Widget> habitsToday(BuildContext context, VoidCallback more) {
-  final views = store.views;
-  return [
-    sectionHead(
-      'Habits',
-      trailing: views.isEmpty
-          ? 'Add one'
-          : '${views.where((v) => v.beat).length}/${views.length} beating their '
-                '${store.prefs['beatBest']! ? 'best' : 'last interval'}',
-      onTap: more,
-    ),
-    for (final v in views) Padding(padding: const EdgeInsets.only(bottom: 10), child: HabitCard(v, compact: true)),
-  ];
-}
+String _tallyText(int pass, int all) => all == 0
+    ? 'Your second gap is the first that counts'
+    : '$pass of $all gaps beat your ${store.prefs['beatBest']! ? 'best' : 'last'}';
 
-/// The pass-rate card. On You it opens the full interval stats ([onTap]).
-class PassRate extends StatelessWidget {
-  const PassRate({super.key, this.onTap});
-  final VoidCallback? onTap;
-  @override
-  Widget build(BuildContext context) {
-    final views = store.views, now = store.now;
-    final pass = views.fold(0, (n, v) => n + v.outcomes.where((o) => o).length);
-    final fails = views.fold(0, (n, v) => n + v.outcomes.where((o) => !o).length);
-    final weekSlips = store.habits.fold(0, (n, h) => n + h.slips.where((t) => t > now - 7 * 24 * hour).length);
-    final rate = pass / max(1, pass + fails);
-    Widget stat(String n, Color c, String label) => Text.rich(
-      TextSpan(
-        children: [
-          TextSpan(
-            text: n,
-            style: ts(17, w: w5, c: c),
-          ),
-          TextSpan(text: ' $label'),
-        ],
-      ),
-      style: ts(12, c: n400),
-    );
-
-    return Card2(
-      pad: const EdgeInsets.all(16),
-      onTap: onTap,
-      child: Row(
-        children: [
-          SizedBox.square(
-            dimension: 96,
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                SizedBox.expand(
-                  child: CircularProgressIndicator(
-                    value: rate,
-                    strokeWidth: 7,
-                    color: accent,
-                    backgroundColor: fail.withValues(alpha: .55),
-                  ),
-                ),
-                Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text('${(rate * 100).round()}%', style: ts(22, w: w5)),
-                    Text('pass rate', style: ts(10, c: n500)),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 18),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: 8,
-              children: [
-                stat(
-                  '$pass',
-                  text,
-                  store.prefs['beatBest']! ? 'intervals that beat your best' : 'intervals longer than the one before',
-                ),
-                stat('$fails', fail, 'fails'),
-                stat('$weekSlips', text, 'slips in the last 7 days'),
-              ],
-            ),
-          ),
-          if (onTap != null) const Icon(Ph.caretRight, size: 14, color: n500),
-        ],
-      ),
-    );
-  }
-}
-
-void openStats(BuildContext context) => Navigator.push(context, MaterialPageRoute(builder: (_) => const Stats()));
-
-/// Every habit's last 8 intervals, opened from the pass-rate card on You.
-class Stats extends StatelessWidget {
-  const Stats({super.key});
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    body: SafeArea(
-      child: ListenableBuilder(
-        listenable: store,
-        builder: (context, _) => Column(
+/// The share of gaps that beat the bar, on You. Opens the full stats.
+Block passRate({VoidCallback? onTap}) {
+  final (pass, all) = _tally();
+  final rate = pass / max(1, all);
+  return Block(
+    pct: rate,
+    onTap: onTap,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
           children: [
-            topBar(context, Ph.caretLeft, 'Interval stats'),
             Expanded(
-              child: page([
-                const PassRate(),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(0, 20, 0, 8),
-                  child: Text('Last 8 intervals per habit', style: ts(12, w: w5)),
-                ),
-                for (final v in store.views) ...[_StatCard(v), const SizedBox(height: 8)],
-              ]),
+              child: Text('Bad habits', style: ts(17, w: w7)),
             ),
+            const Icon(Ph.caretRight, size: 20),
           ],
         ),
-      ),
+        const SizedBox(height: 12),
+        Big(all == 0 ? '—' : '${(rate * 100).round()}%'),
+        const SizedBox(height: 10),
+        Text(_tallyText(pass, all), style: ts(17, w: w6)),
+      ],
     ),
   );
 }
 
-class _StatCard extends StatelessWidget {
-  const _StatCard(this.v);
+void openStats(BuildContext context) => Navigator.push(context, MaterialPageRoute(builder: (_) => const Stats()));
+
+/// Every habit's last 8 gaps, opened from the pass rate on You.
+class Stats extends StatelessWidget {
+  const Stats({super.key});
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: ListenableBuilder(
+      listenable: store,
+      builder: (context, _) {
+        final (pass, all) = _tally();
+        final week = store.habits.fold(0, (n, h) => n + h.slips.where((t) => t > store.now - 7 * 24 * hour).length);
+        return BlockPage(
+          top: lilac.field,
+          head: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              topBar(context, Ph.caretLeft, 'Habit stats'),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 8, 24, 26),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 6,
+                  children: [
+                    Big(all == 0 ? '—' : '${(pass / all * 100).round()}%', size: 104),
+                    Text(_tallyText(pass, all), style: ts(17, w: w7)),
+                    Text('$week slip${week == 1 ? '' : 's'} in the last 7 days', style: ts(17, w: w5)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          blocks: [
+            Block.sheet(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  sectionHead('Last 8 gaps', top: 4),
+                  lined([for (final v in store.views) _StatRow(v)]),
+                ],
+              ),
+            ),
+          ],
+        );
+      },
+    ),
+  );
+}
+
+class _StatRow extends StatelessWidget {
+  const _StatRow(this.v);
   final HabitView v;
   @override
   Widget build(BuildContext context) {
     final o = v.outcomes, last8 = o.sublist(max(0, o.length - 8));
     final g = v.ints.length > 1 ? ((v.ints.last / v.ints.first - 1) * 100).round() : 0;
     final avg = v.ints.isEmpty ? '—' : fmt(v.ints.reduce((a, b) => a + b) ~/ v.ints.length);
-    return Card2(
-      pad: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+    return InkWell(
       onTap: () => openDetail(context, v.habit.id),
-      child: Column(
-        children: [
-          Row(
-            children: [
-              Icon(iconOf(v.habit.icon), size: 14, color: a300),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(v.habit.name, style: ts(13, w: w5)),
-              ),
-              Text('${g >= 0 ? '+' : ''}$g% since start', style: ts(12, c: g >= 0 ? a300 : fail)),
-            ],
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(0, 10, 0, 8),
-            child: Row(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 12,
+          children: [
+            Row(
+              children: [
+                Icon(iconOf(v.habit.icon), size: 22),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(v.habit.name, style: ts(17, w: w7)),
+                ),
+                const SizedBox(width: 8),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 160),
+                  child: Text('${g >= 0 ? '+' : ''}$g% since start', style: ts(15, c: n500)),
+                ),
+              ],
+            ),
+            Row(
               spacing: 6,
               children: [
                 for (var i = 0; i < 8; i++)
                   Expanded(
                     child: Container(
-                      height: 8,
+                      height: 14,
                       decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(4),
+                        borderRadius: BorderRadius.circular(7),
                         color: switch (i - (8 - last8.length)) {
-                          < 0 => n800,
-                          final j => last8[j] ? accent : fail.withValues(alpha: .6),
+                          < 0 => n900,
+                          final j => last8[j] ? lilac.bright : lilac.fill,
                         },
                       ),
                     ),
                   ),
               ],
             ),
-          ),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text('Best ${v.bestInterval == null ? '—' : fmt(v.bestInterval!)}', style: ts(11.5, c: n500)),
-              Text('Avg $avg', style: ts(11.5, c: n500)),
-            ],
-          ),
-        ],
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              spacing: 12,
+              children: [
+                Text('Best ${v.bestInterval == null ? '—' : fmt(v.bestInterval!)}', style: ts(15, w: w6)),
+                Text('Average $avg', style: ts(15, w: w6)),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
 }
 
-/// Bad Habits' settings on You: the rule, the toggles, export and reset.
-List<Widget> habitSettings(BuildContext context) {
-  const toggles = [
-    ('beatBest', 'Beat my best time', 'Off: only the interval right before counts'),
-    ('passAlert', 'Notify when I beat my bar', 'The moment the clock passes it'),
-    ('nearAlert', 'Warn before the danger zone', "30 min before you'd beat it — hold on"),
-    ('summary', 'Daily summary', '9:00 pass / fail report'),
-    ('seconds', 'Show seconds on widgets', 'Under one hour only'),
-    ('haptics', 'Haptic on log', 'Heavy buzz on a fail'),
-  ];
-  return [
-    Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      margin: const EdgeInsets.only(bottom: 16),
-      decoration: BoxDecoration(color: a900, borderRadius: BorderRadius.circular(14)),
-      child: Text.rich(
-        TextSpan(
+/// Bad Habits' settings, opened from You: what a gap has to beat, then the switches.
+class HabitSettings extends StatelessWidget {
+  const HabitSettings({super.key});
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: ListenableBuilder(
+      listenable: store,
+      builder: (context, _) => BlockPage(
+        top: lilac.field,
+        head: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            TextSpan(
-              text: 'Rule:',
-              style: ts(12, w: w5),
-            ),
-            TextSpan(
-              text:
-                  ' an interval passes only if it is longer than '
-                  '${store.prefs['beatBest']! ? 'your best interval so far' : 'the previous interval'}. '
-                  'Equal or shorter is a fail and resets the streak.',
+            topBar(context, Ph.caretLeft, 'Habit settings'),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 10, 24, 26),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text('A gap counts when it beats', style: ts(24, w: w8, ls: -0.02, h: 1.1)),
+                  const SizedBox(height: 16),
+                  Segmented(
+                    const ['My best', 'The one before'],
+                    selected: store.prefs['beatBest']! ? 0 : 1,
+                    onTap: (i) => store.setPref('beatBest', i == 0),
+                  ),
+                  const SizedBox(height: 12),
+                  Text('Equal or shorter resets your streak.', style: ts(16, w: w5, h: 1.4)),
+                ],
+              ),
             ),
           ],
         ),
-        style: ts(12, c: a200, h: 1.5),
-      ),
-    ),
-    Card2(
-      pad: const EdgeInsets.symmetric(horizontal: 14),
-      child: Column(
-        children: [
-          for (final (key, label, sub) in toggles)
-            Semantics(
-              key: ValueKey('pref-$key'),
-              toggled: store.prefs[key],
-              child: InkWell(
-                onTap: () => store.setPref(key, !store.prefs[key]!),
-                child: Column(
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 13),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(label, style: ts(13.5, w: w5)),
-                                const SizedBox(height: 1),
-                                Text(sub, style: ts(11.5, c: n500)),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Toggle(store.prefs[key]!),
-                        ],
-                      ),
-                    ),
-                    const FadeRule(),
-                  ],
-                ),
-              ),
-            ),
+        blocks: [
+          Block.sheet(
+            pad: const EdgeInsets.fromLTRB(24, 14, 24, 24),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: habitSettings(context)),
+          ),
         ],
       ),
     ),
-    const SizedBox(height: 14),
+  );
+}
+
+List<Widget> habitSettings(BuildContext context) {
+  const toggles = [
+    ('passAlert', 'New best alert', 'The moment you pass the bar'),
+    ('nearAlert', 'Almost there alert', '30 min before you pass it'),
+    ('summary', 'Daily summary', 'Every day at 9:00'),
+    ('seconds', 'Seconds on widgets', 'Only in the first hour'),
+    ('haptics', 'Buzz when I log', 'Stronger when a gap falls short'),
+  ];
+  return [
+    lined([
+      for (final (key, label, sub) in toggles)
+        ToggleRow(
+          label,
+          sub,
+          key: ValueKey('pref-$key'),
+          on: store.prefs[key]!,
+          onTap: () => store.setPref(key, !store.prefs[key]!),
+        ),
+    ]),
+    const SizedBox(height: 16),
     Primary(
       'Export history (CSV)',
       icon: Ph.export,
-      h: 44,
-      fs: 14,
-      color: text,
-      border: divider,
       onTap: () async {
         await Clipboard.setData(ClipboardData(text: await store.exportCsv()));
         if (context.mounted) {
@@ -497,19 +464,17 @@ List<Widget> habitSettings(BuildContext context) {
         }
       },
     ),
-    const SizedBox(height: 8),
+    const SizedBox(height: 10),
     Primary(
-      'Reset all intervals',
-      h: 44,
-      fs: 14,
-      color: const Color(0xFFF2A2A3),
-      border: fail.withValues(alpha: .5),
+      'Reset all gaps',
+      h: 52,
+      fs: 16,
+      color: fail,
       onTap: () async {
         final ok = await showDialog<bool>(
           context: context,
           builder: (c) => AlertDialog(
-            backgroundColor: surface,
-            title: const Text('Reset all intervals?'),
+            title: const Text('Reset all gaps?'),
             content: const Text('Every logged slip is deleted and all clocks restart now. This cannot be undone.'),
             actions: [
               TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),

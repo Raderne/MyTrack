@@ -69,7 +69,6 @@ void main() {
     expect(countdown(18 * minute + 42000), '18:42');
     expect(countdown(65 * minute), '1:05:00');
     expect(moveList(defaultMoves.take(2).toList()), 'Push-ups, sit-ups');
-    expect(schedSummary(s), '8 breaks a day — every 50 min from 9:00 to 17:30, Monday to Friday, none during lunch.');
     expect(dayLabel(fri), 'Friday, Nov 27');
   });
 

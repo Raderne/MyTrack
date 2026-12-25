@@ -16,12 +16,15 @@ import 'tabs.dart' show areaIcon;
 /// Runs break [at] (its slot time, or now for an unscheduled one) with [moves].
 void startBreak(BuildContext context, int at, List<Move> moves) => moves.isEmpty
     ? _toast(context, 'Turn on a move in Moves first')
-    : Navigator.push(context, MaterialPageRoute(builder: (_) => BreakRun(at, moves)));
+    : Navigator.push(context, MaterialPageRoute(builder: (_) => Toned(orange, child: BreakRun(at, moves))));
 
-void openReminder(BuildContext context, int at, List<Move> moves) =>
-    Navigator.push(context, MaterialPageRoute(fullscreenDialog: true, builder: (_) => Reminder(at, moves)));
+void openReminder(BuildContext context, int at, List<Move> moves) => Navigator.push(
+  context,
+  MaterialPageRoute(fullscreenDialog: true, builder: (_) => Toned(orange, child: Reminder(at, moves))),
+);
 
-void editMove(BuildContext context, Move? m) => Navigator.push(context, MaterialPageRoute(builder: (_) => MoveEdit(m)));
+void editMove(BuildContext context, Move? m) =>
+    Navigator.push(context, MaterialPageRoute(builder: (_) => Toned(orange, child: MoveEdit(m))));
 
 void _toast(BuildContext context, String s) =>
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(s), duration: const Duration(seconds: 3)));
@@ -123,25 +126,18 @@ class _BreakRunState extends State<BreakRun> {
   Widget build(BuildContext context) {
     final ms = widget.moves, m = ms[i], left = _left(), getReady = ready != null;
     final pct = getReady ? 0.0 : (m.timed ? 1 - left / (m.amount * 1000) : 0.5);
-    final next = i + 1 < ms.length ? 'next: ${ms[i + 1].name}, ${ms[i + 1].amountText}' : 'last move';
+    final next = i + 1 < ms.length ? 'Next: ${ms[i + 1].name}, ${ms[i + 1].amountText}' : 'Last move';
     return Scaffold(
+      backgroundColor: orange.field,
       body: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(0, 0, 0, 24),
+          padding: const EdgeInsets.only(bottom: 20),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              topBar(
-                context,
-                Ph.x,
-                'Desk break',
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: Text('Move ${i + 1} of ${ms.length}', style: ts(12, c: n500)),
-                ),
-              ),
+              topBar(context, Ph.x, 'Desk break', Text('Move ${i + 1} of ${ms.length}', style: ts(16, w: w6))),
               Padding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 18),
+                padding: const EdgeInsets.fromLTRB(24, 0, 24, 18),
                 child: Row(
                   children: [
                     for (var k = 0; k < ms.length; k++) ...[
@@ -153,57 +149,51 @@ class _BreakRunState extends State<BreakRun> {
               ),
               Expanded(
                 child: ListView(
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
                   children: [
                     Container(
-                      height: 220,
-                      decoration: BoxDecoration(
-                        color: section,
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: sectionGlow),
-                      ),
-                      child: Icon(areaIcon(m), size: 120, color: a300),
+                      height: 150,
+                      decoration: BoxDecoration(color: orange.alt, borderRadius: BorderRadius.circular(36)),
+                      child: Icon(areaIcon(m), size: 104, color: orange.big),
                     ),
-                    const SizedBox(height: 22),
+                    const SizedBox(height: 20),
                     Text(
-                      (getReady ? 'Get ready · up next' : '${m.area} · ${m.timed ? 'hold' : 'reps'}').toUpperCase(),
-                      style: ts(11, c: getReady ? a300 : n400, ls: 0.07),
+                      getReady ? 'Get ready, up next' : m.area,
+                      style: ts(17, w: w7, c: orange.big),
                     ),
-                    const SizedBox(height: 6),
-                    Text(m.name, style: ts(26, w: w5, ls: -0.02)),
-                    if (m.how.isNotEmpty) ...[const SizedBox(height: 8), Text(m.how, style: ts(13.5, c: n300, h: 1.5))],
-                    const SizedBox(height: 24),
-                    Center(
-                      child: Text(
-                        getReady ? '${(left + 999) ~/ 1000}' : (m.timed ? countdown(left + 999) : '${m.amount}'),
-                        style: ts(
-                          56,
-                          w: w5,
-                          ls: -0.03,
-                          h: 1,
-                          c: getReady ? a300 : null,
-                        ).copyWith(fontFeatures: tabular),
-                      ),
+                    const SizedBox(height: 4),
+                    Text(m.name, style: ts(32, w: w8, ls: -0.02, h: 1.1)),
+                    if (m.how.isNotEmpty) ...[const SizedBox(height: 8), Text(m.how, style: ts(17, w: w5, h: 1.4))],
+                    const SizedBox(height: 18),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Flexible(
+                          child: Big(
+                            getReady ? '${(left + 999) ~/ 1000}' : (m.timed ? countdown(left + 999) : '${m.amount}'),
+                            size: 112,
+                          ),
+                        ),
+                        if (!m.timed || getReady) ...[
+                          const SizedBox(width: 12),
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 12),
+                            child: Text(getReady ? 'then ${m.amountText}' : 'reps', style: ts(20, w: w7)),
+                          ),
+                        ],
+                      ],
                     ),
-                    const SizedBox(height: 6),
-                    Center(
-                      child: Text(
-                        getReady
-                            ? 'get into position · then ${m.amountText}'
-                            : '${m.timed ? 'of ${countdown(m.amount * 1000)}' : 'reps'} · $next',
-                        style: ts(12, c: n500),
-                      ),
-                    ),
+                    if (!getReady) ...[const SizedBox(height: 10), Text(next, style: ts(17, w: w5))],
                   ],
                 ),
               ),
               const SizedBox(height: 16),
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
+                padding: const EdgeInsets.symmetric(horizontal: 24),
                 child: Column(
                   children: [
                     getReady
-                        ? Primary('Start now', icon: Ph.play, onTap: _next)
+                        ? Primary('Start now', icon: PhFill.play, onTap: _next)
                         : Primary(i < ms.length - 1 ? 'Done, next move' : 'Finish break', icon: Ph.check, onTap: _next),
                     const SizedBox(height: 10),
                     Row(
@@ -211,10 +201,9 @@ class _BreakRunState extends State<BreakRun> {
                         Expanded(
                           child: Primary(
                             'Snooze 10 min',
-                            h: 44,
-                            fs: 14,
+                            h: 52,
+                            fs: 16,
                             color: text,
-                            border: divider,
                             onTap: () {
                               _leave(snoozeBreak);
                             },
@@ -222,14 +211,7 @@ class _BreakRunState extends State<BreakRun> {
                         ),
                         const SizedBox(width: 10),
                         Expanded(
-                          child: Primary(
-                            'Skip break',
-                            h: 44,
-                            fs: 14,
-                            color: fail,
-                            border: fail.withValues(alpha: .5),
-                            onTap: () => _leave(skipBreak),
-                          ),
+                          child: Primary('Skip break', h: 52, fs: 16, color: fail, onTap: () => _leave(skipBreak)),
                         ),
                       ],
                     ),
@@ -279,59 +261,53 @@ class _ReminderState extends State<Reminder> {
   Widget build(BuildContext context) {
     final t = DateTime.fromMillisecondsSinceEpoch(widget.at), ms = widget.moves;
     return Scaffold(
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: RadialGradient(center: Alignment(0, -0.6), radius: 1, colors: [section, bg], stops: [0, 0.8]),
-        ),
-        child: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 32, 20, 24),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  clock(t),
-                  textAlign: TextAlign.center,
-                  style: ts(56, w: w5, ls: -0.03, h: 1).copyWith(fontFeatures: tabular),
+      backgroundColor: orange.field,
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 32, 20, 24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                clock(t),
+                textAlign: TextAlign.center,
+                style: ts(96, w: w9, ls: -0.045, h: 1, c: orange.big).copyWith(fontFeatures: tabular),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                'Time to move',
+                textAlign: TextAlign.center,
+                style: ts(24, w: w8),
+              ),
+              Expanded(
+                child: Center(
+                  child: _StartRing(ms, onTap: ms.isEmpty ? null : () => _then((c) => startBreak(c, widget.at, ms))),
                 ),
-                const SizedBox(height: 10),
-                Text(
-                  'Time to move',
-                  textAlign: TextAlign.center,
-                  style: ts(15, c: n300),
-                ),
-                Expanded(
-                  child: Center(
-                    child: _StartRing(ms, onTap: ms.isEmpty ? null : () => _then((c) => startBreak(c, widget.at, ms))),
+              ),
+              Row(
+                children: [
+                  Expanded(
+                    child: Primary(
+                      'Snooze 10 min',
+                      h: 52,
+                      fs: 16,
+                      color: text,
+                      onTap: () => _then((c) => snoozeBreak(c, widget.at)),
+                    ),
                   ),
-                ),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Primary(
-                        'Snooze 10 min',
-                        h: 44,
-                        fs: 14,
-                        color: text,
-                        border: divider,
-                        onTap: () => _then((c) => snoozeBreak(c, widget.at)),
-                      ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Primary(
+                      'Skip this one',
+                      h: 52,
+                      fs: 16,
+                      color: fail,
+                      onTap: () => _then((c) => skipBreak(c, widget.at)),
                     ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Primary(
-                        'Skip this one',
-                        h: 44,
-                        fs: 14,
-                        color: fail,
-                        border: fail.withValues(alpha: .5),
-                        onTap: () => _then((c) => skipBreak(c, widget.at)),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
+                  ),
+                ],
+              ),
+            ],
           ),
         ),
       ),
@@ -351,28 +327,31 @@ class _StartRing extends StatelessWidget {
     label: 'Start break, ${aboutMin(moves).toLowerCase()}',
     excludeSemantics: true,
     child: SizedBox.square(
-      dimension: 232,
+      dimension: 256,
       child: CustomPaint(
         painter: _Arcs([for (final m in moves) m.secs]),
         child: Center(
           child: Material(
-            color: a900,
+            color: orange.bright,
             shape: const CircleBorder(),
             child: InkWell(
               customBorder: const CircleBorder(),
               onTap: onTap,
               child: SizedBox.square(
-                dimension: 188,
+                dimension: 208,
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    const Icon(Ph.play, size: 44, color: a200),
+                    const Icon(PhFill.play, size: 48, color: ink),
                     const SizedBox(height: 4),
                     Text(
                       'Start',
-                      style: ts(24, w: w5, c: a200),
+                      style: ts(28, w: w8, c: ink),
                     ),
-                    Text('${breakMin(moves)} min', style: ts(13, c: n300)),
+                    Text(
+                      '${breakMin(moves)} min',
+                      style: ts(16, w: w7, c: ink),
+                    ),
                   ],
                 ),
               ),
@@ -392,12 +371,12 @@ class _Arcs extends CustomPainter {
   void paint(Canvas c, Size s) {
     final total = secs.fold(0, (n, x) => n + x);
     if (total == 0) return;
-    final r = Rect.fromCircle(center: s.center(Offset.zero), radius: s.width / 2 - 4);
+    final r = Rect.fromCircle(center: s.center(Offset.zero), radius: s.width / 2 - 5);
     final gap = secs.length > 1 ? 0.13 : 0.0,
         p = Paint()
-          ..color = accent
+          ..color = orange.big
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 7
+          ..strokeWidth = 10
           ..strokeCap = StrokeCap.round;
     var a = -pi / 2;
     for (final x in secs) {
@@ -432,17 +411,17 @@ class _MoveEditState extends State<MoveEdit> {
 
   InputDecoration _box(String hint) => InputDecoration(
     hintText: hint,
-    hintStyle: ts(14, c: n600),
+    hintStyle: ts(17, c: n500),
     filled: true,
     fillColor: surface,
-    contentPadding: const EdgeInsets.all(14),
+    contentPadding: const EdgeInsets.all(16),
     enabledBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(12),
-      borderSide: const BorderSide(color: n800),
+      borderRadius: BorderRadius.circular(18),
+      borderSide: const BorderSide(color: n800, width: 2),
     ),
     focusedBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(12),
-      borderSide: const BorderSide(color: accent),
+      borderRadius: BorderRadius.circular(18),
+      borderSide: BorderSide(color: orange.bright, width: 2),
     ),
   );
 
@@ -455,9 +434,8 @@ class _MoveEditState extends State<MoveEdit> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        backgroundColor: surface,
-        title: Text('Delete ${m.name}?', style: ts(17, w: w5)),
-        content: Text('It leaves your rotation for good. Breaks you already took keep their time.', style: ts(13)),
+        title: Text('Delete ${m.name}?'),
+        content: Text('It leaves your rotation for good. Breaks you already took keep their time.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
           TextButton(
@@ -477,7 +455,7 @@ class _MoveEditState extends State<MoveEdit> {
     final step = m.timed ? 15 : 1;
     Widget label(String t) => Padding(
       padding: const EdgeInsets.only(top: 18, bottom: 8),
-      child: Text(t, style: ts(12, w: w5)),
+      child: Text(t, style: ts(17, w: w7)),
     );
     return Scaffold(
       body: SafeArea(
@@ -486,12 +464,12 @@ class _MoveEditState extends State<MoveEdit> {
             topBar(context, Ph.caretLeft, widget.move == null ? 'Add a move' : 'Edit move'),
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+                padding: const EdgeInsets.fromLTRB(24, 4, 24, 20),
                 children: [
                   label('Name'),
                   TextField(
                     controller: name,
-                    style: ts(14),
+                    style: ts(17),
                     textCapitalization: TextCapitalization.sentences,
                     decoration: _box('e.g. Wall sit'),
                     onChanged: (_) => setState(() {}),
@@ -505,8 +483,6 @@ class _MoveEditState extends State<MoveEdit> {
                         Pill(
                           a,
                           on: m.area == a,
-                          h: 32,
-                          fs: 12.5,
                           onTap: () => setState(() => m = m.copy(area: a)),
                         ),
                     ],
@@ -534,19 +510,19 @@ class _MoveEditState extends State<MoveEdit> {
                         IconButton(
                           tooltip: 'Less',
                           onPressed: m.amount > step ? () => setState(() => m = m.copy(amount: m.amount - step)) : null,
-                          icon: const Icon(Ph.minus, size: 18, color: a300),
+                          icon: Icon(Ph.minus, size: 22, color: orange.bright),
                         ),
                         Expanded(
                           child: Text(
                             m.timed ? countdown(m.amount * 1000) : '${m.amount} reps',
                             textAlign: TextAlign.center,
-                            style: ts(20, w: w5).copyWith(fontFeatures: tabular),
+                            style: ts(24, w: w8).copyWith(fontFeatures: tabular),
                           ),
                         ),
                         IconButton(
                           tooltip: 'More',
                           onPressed: () => setState(() => m = m.copy(amount: m.amount + step)),
-                          icon: const Icon(Ph.plus, size: 18, color: a300),
+                          icon: Icon(Ph.plus, size: 22, color: orange.bright),
                         ),
                       ],
                     ),
@@ -554,7 +530,7 @@ class _MoveEditState extends State<MoveEdit> {
                   label('How to do it'),
                   TextField(
                     controller: how,
-                    style: ts(14, h: 1.45),
+                    style: ts(17, h: 1.45),
                     minLines: 3,
                     maxLines: 6,
                     textCapitalization: TextCapitalization.sentences,
@@ -569,8 +545,8 @@ class _MoveEditState extends State<MoveEdit> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('In rotation', style: ts(13.5, w: w5)),
-                              Text('Off keeps it here without picking it for breaks', style: ts(11.5, c: n500)),
+                              Text('In rotation', style: ts(17, w: w7)),
+                              Text('Off keeps it here without picking it for breaks', style: ts(15, c: n500)),
                             ],
                           ),
                         ),
@@ -582,20 +558,13 @@ class _MoveEditState extends State<MoveEdit> {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+              padding: const EdgeInsets.fromLTRB(24, 8, 24, 20),
               child: Column(
                 children: [
                   Primary('Save', icon: Ph.check, onTap: name.text.trim().isEmpty ? null : _save),
                   if (widget.move != null) ...[
                     const SizedBox(height: 10),
-                    Primary(
-                      'Delete move',
-                      h: 44,
-                      fs: 14,
-                      color: fail,
-                      border: fail.withValues(alpha: .5),
-                      onTap: _delete,
-                    ),
+                    Primary('Delete move', h: 52, fs: 16, color: fail, onTap: _delete),
                   ],
                 ],
               ),

@@ -22,27 +22,53 @@ void main() {
     const SystemUiOverlayStyle(
       statusBarColor: Colors.transparent,
       statusBarIconBrightness: Brightness.light,
-      systemNavigationBarColor: bg,
+      systemNavigationBarColor: bar,
       systemNavigationBarIconBrightness: Brightness.light,
     ),
   );
+  for (final w in [FontWeight.w400, w5, w6, w7, w8, w9]) {
+    GoogleFonts.archivo(fontWeight: w); // starts loading it; ts() then finds it by name
+  }
   runApp(
     MaterialApp(
       title: 'MyTrack',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        brightness: Brightness.dark,
-        scaffoldBackgroundColor: bg,
-        colorScheme: const ColorScheme.dark(primary: accent, surface: surface, onSurface: text, error: fail),
-        fontFamily: GoogleFonts.inter().fontFamily,
-        splashFactory: InkSparkle.splashFactory,
-      ),
+      theme: appTheme,
       navigatorKey: nav,
       scaffoldMessengerKey: messenger,
       home: const Shell(),
     ),
   );
 }
+
+/// What Material's own pieces (dialogs, sheets, snackbars, time pickers) look like.
+final appTheme = ThemeData(
+  brightness: Brightness.dark,
+  scaffoldBackgroundColor: bg,
+  colorScheme: ColorScheme.dark(primary: lilac.bright, onPrimary: ink, surface: surface, onSurface: text, error: fail),
+  fontFamily: archivo(FontWeight.w400),
+  splashFactory: InkSparkle.splashFactory,
+  dialogTheme: DialogThemeData(
+    backgroundColor: surface,
+    titleTextStyle: ts(22, w: w8, c: text, ls: -0.01, h: 1.15),
+    contentTextStyle: ts(16, c: n300, h: 1.45),
+  ),
+  bottomSheetTheme: const BottomSheetThemeData(
+    backgroundColor: surface,
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(36))),
+  ),
+  snackBarTheme: SnackBarThemeData(
+    backgroundColor: text,
+    contentTextStyle: ts(16, w: w5, c: ink),
+    actionTextColor: lilac.fill,
+  ),
+  textButtonTheme: TextButtonThemeData(
+    style: TextButton.styleFrom(
+      foregroundColor: lilac.bright,
+      textStyle: ts(16, w: w7),
+    ),
+  ),
+);
 
 class Shell extends StatefulWidget {
   const Shell({super.key});
@@ -57,7 +83,13 @@ class _ShellState extends State<Shell> {
   void initState() {
     super.initState();
     // Splash stays up for its full [splashTime] and until every module has loaded its data.
-    Future.wait([for (final m in modules) m.init(), initBackup(), Future.delayed(splashTime)]).then((_) {
+    Future.wait([
+      for (final m in modules) m.init(),
+      initBackup(),
+      Future.delayed(splashTime),
+      // Only the first launch downloads the font; offline it falls back to the phone's own.
+      GoogleFonts.pendingFonts().timeout(const Duration(seconds: 3)).catchError((_) => <void>[]),
+    ]).then((_) {
       setState(() => splash = false);
       initSystem(openUri).then((_) {
         for (final m in modules) {
@@ -118,59 +150,58 @@ class _AppShellState extends State<AppShell> {
 
   @override
   Widget build(BuildContext context) {
+    // Shared tabs are white; a module's tab lights up in its own colour.
     final items = [
-      (Ph.clock, PhFill.clock, 'Today'),
-      for (final m in modules) (m.icon, m.iconOn, m.tab),
-      (Ph.gearSix, PhFill.gearSix, 'You'),
+      (Ph.clock, PhFill.clock, 'Today', text),
+      for (final m in modules) (m.icon, m.iconOn, m.tab, m.tone.bright),
+      (Ph.user, PhFill.user, 'You', text),
     ];
     return ListenableBuilder(
       // Every module's store ticks or changes here, so whichever tab is up stays live.
-      listenable: Listenable.merge([
-        tab,
-        for (final m in modules) m.store,
-        appVersion,
-        updateStatus,
-        lastBackup,
-        undoUntil,
-      ]),
+      listenable: Listenable.merge([tab, for (final m in modules) m.store, appVersion, updateStatus]),
       builder: (context, _) {
         final i = tab.value;
         return Scaffold(
-          body: SafeArea(
-            bottom: false,
+          body: KeyedSubtree(
+            key: ValueKey(i), // each tab starts at its own top
             child: switch (i) {
               0 => _today(context),
-              _ when i <= modules.length => modules[i - 1].page(context),
+              _ when i <= modules.length => Toned(modules[i - 1].tone, child: modules[i - 1].page(context)),
               _ => _you(context),
             },
           ),
-          bottomNavigationBar: Container(
-            decoration: const BoxDecoration(
-              color: bg,
-              border: Border(top: BorderSide(color: n900)),
-            ),
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+          bottomNavigationBar: Material(
+            color: bar,
             child: SafeArea(
               top: false,
-              child: SizedBox(
-                height: 62,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
                 child: Row(
                   children: [
-                    for (final (k, (off, on, label)) in items.indexed)
+                    for (final (k, (off, on, label, color)) in items.indexed)
                       Expanded(
                         child: InkWell(
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(16),
                           onTap: () => tab.value = k,
                           child: Semantics(
                             selected: i == k,
                             child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
+                              mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(i == k ? on : off, size: 22, color: i == k ? a300 : n500),
-                                const SizedBox(height: 3),
+                                AnimatedContainer(
+                                  duration: const Duration(milliseconds: 150),
+                                  width: 60,
+                                  height: 32,
+                                  decoration: BoxDecoration(
+                                    color: i == k ? color : color.withValues(alpha: 0),
+                                    borderRadius: BorderRadius.circular(16),
+                                  ),
+                                  child: Icon(i == k ? on : off, size: 24, color: i == k ? ink : n500),
+                                ),
+                                const SizedBox(height: 4),
                                 Text(
                                   label,
-                                  style: ts(11, w: w5, c: i == k ? a300 : n500),
+                                  style: ts(13, w: i == k ? w7 : w5, c: i == k ? text : n500),
                                 ),
                               ],
                             ),
@@ -187,70 +218,51 @@ class _AppShellState extends State<AppShell> {
     );
   }
 
-  /// Every module's pieces of today, things to act on first.
+  /// Every module's blocks for today, things to act on first.
   Widget _today(BuildContext context) {
-    final pieces = [
-      for (final m in modules)
-        if (m.today != null) ...m.today!(context),
-    ];
-    return page([
-      pageTitle(dayLabel(DateTime.now()), 'Today'),
-      for (final r in TodayRank.values)
-        for (final (rank, w) in pieces)
-          if (rank == r) w,
-    ]);
+    final pieces = [for (final m in modules) ...?m.today?.call(context)];
+    return BlockPage(
+      head: pageTitle(
+        'Today',
+        trailing: Text(dayLabel(DateTime.now()), style: ts(15, w: w5)),
+      ),
+      blocks: [
+        for (final r in TodayRank.values)
+          for (final (rank, b) in pieces)
+            if (rank == r) b,
+      ],
+    );
   }
 
-  /// Every module's stats, then every module's settings, then the app's own.
-  Widget _you(BuildContext context) => page([
-    pageTitle('Stats and settings', 'You'),
-    for (final m in modules)
-      if (m.stats != null) ...[groupLabel(m.name), ...m.stats!(context)],
-    for (final m in modules)
-      if (m.settings != null) ...[groupLabel('${m.name} settings'), ...m.settings!(context)],
-    groupLabel('Backup'),
-    ...backupSection(context, modules),
-    groupLabel('App'),
-    Card2(
-      pad: const EdgeInsets.symmetric(horizontal: 14),
-      child: Column(
-        children: [
-          _InfoRow('Version', appVersion.value.isEmpty ? '—' : appVersion.value),
-          const FadeRule(),
-          InkWell(
-            onTap: () => latest != null ? showUpdate(context) : checkForUpdate(),
-            child: _InfoRow('Check for updates', updateStatus.value, icon: Ph.arrowsClockwise),
-          ),
-        ],
-      ),
-    ),
-  ]);
+  /// Every module's stats, then a row to each settings page.
+  Widget _you(BuildContext context) {
+    void open(WidgetBuilder b) => Navigator.push(context, MaterialPageRoute<void>(builder: b));
+    return BlockPage(
+      head: pageTitle('You'),
+      blocks: [
+        for (final m in modules) ...?m.stats?.call(context),
+        Block.sheet(
+          pad: const EdgeInsets.fromLTRB(24, 10, 24, 16),
+          child: lined([
+            for (final m in modules)
+              if (m.settings case (final label, final b)?) LinkRow(label, onTap: () => open(b)),
+            LinkRow('Backup and restore', onTap: () => open((_) => BackupPage(modules))),
+            LinkRow(
+              'App updates',
+              value: appVersion.value.split(' ').first,
+              sub: updateStatus.value,
+              onTap: () => latest != null ? showUpdate(context) : checkForUpdate(),
+            ),
+          ]),
+        ),
+      ],
+    );
+  }
 }
 
-class _InfoRow extends StatelessWidget {
-  const _InfoRow(this.label, this.sub, {this.icon});
-  final String label, sub;
-  final IconData? icon;
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 13),
-    child: Row(
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(label, style: ts(13.5, w: w5)),
-              const SizedBox(height: 1),
-              Text(sub, style: ts(11.5, c: latest != null && icon != null ? a300 : n500)),
-            ],
-          ),
-        ),
-        if (icon != null) Icon(icon, size: 18, color: n500),
-      ],
-    ),
-  );
-}
+// The launcher icon's own indigo, kept so the mark matches it.
+const _mark = [Color(0xFF4C5397), Color(0xFF262A60)], _glow = Color(0xFF353B80);
+const _bars = [(21.0, Color(0xFF5D5294)), (37.0, Color(0xFF968AE0)), (58.0, Color(0xFFE7E5FE))];
 
 /// The launcher mark: three bars, each taller than the last. [s] scales from the 112px splash size.
 class AppMark extends StatelessWidget {
@@ -266,24 +278,24 @@ class AppMark extends StatelessWidget {
       gradient: const LinearGradient(
         begin: Alignment(-0.5, -0.87),
         end: Alignment(0.5, 0.87),
-        colors: [sectionGhost, section],
+        colors: _mark,
         stops: [0, 0.7],
       ),
-      border: Border.all(color: a700),
-      boxShadow: [BoxShadow(color: sectionGlow, blurRadius: 60 * s)],
+      border: Border.all(color: _bars[0].$2),
+      boxShadow: [BoxShadow(color: _glow, blurRadius: 60 * s)],
     ),
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.end,
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        for (final (h, c) in [(21.0, a700), (37.0, a500), (58.0, a200)])
+        for (final (h, c) in _bars)
           Container(
             width: 15 * s,
             height: h * s,
             decoration: BoxDecoration(
               color: c,
               borderRadius: BorderRadius.circular(5 * s),
-              boxShadow: c == a200 ? [BoxShadow(color: a500, blurRadius: 14 * s)] : null,
+              boxShadow: h == 58 ? [BoxShadow(color: _bars[1].$2, blurRadius: 14 * s)] : null,
             ),
           ),
       ],
@@ -301,48 +313,41 @@ class Splash extends StatelessWidget {
     // AnimatedSwitcher would otherwise shrink it to its content
     child: Material(
       color: bg,
-      child: Container(
-        decoration: const BoxDecoration(
-          gradient: RadialGradient(
-            center: Alignment(0, -0.1),
-            radius: 0.9,
-            colors: [section, Color(0x00262A60)],
-            stops: [0, 0.7],
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const AppMark(),
+              const SizedBox(height: 22),
+              Text(
+                'MyTrack',
+                style: ts(36, w: w9, ls: -0.035, c: text),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Make every gap longer.',
+                style: ts(17, w: w5, c: n400),
+              ),
+            ],
           ),
-        ),
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const AppMark(),
-                const SizedBox(height: 22),
-                Text(
-                  'MyTrack',
-                  style: ts(30, w: w5, ls: -0.025, c: text),
-                ),
-                const SizedBox(height: 4),
-                Text('Make every gap longer.', style: ts(13, c: n400)),
-              ],
-            ),
-            Positioned(
-              bottom: 56,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(1),
-                child: SizedBox(
-                  width: 120,
-                  child: TweenAnimationBuilder<double>(
-                    tween: Tween(begin: 0, end: 1),
-                    duration: splashTime,
-                    builder: (_, v, _) =>
-                        LinearProgressIndicator(value: v, minHeight: 2, color: accent, backgroundColor: n800),
-                  ),
+          Positioned(
+            bottom: 56,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(1),
+              child: SizedBox(
+                width: 120,
+                child: TweenAnimationBuilder<double>(
+                  tween: Tween(begin: 0, end: 1),
+                  duration: splashTime,
+                  builder: (_, v, _) =>
+                      LinearProgressIndicator(value: v, minHeight: 4, color: lilac.bright, backgroundColor: n800),
                 ),
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     ),
   );

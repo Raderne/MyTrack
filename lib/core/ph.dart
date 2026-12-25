@@ -48,6 +48,7 @@ class Ph {
   static const television = IconData(0xe754, fontFamily: 'Phosphor');
   static const trendDown = IconData(0xe4ac, fontFamily: 'Phosphor');
   static const trendUp = IconData(0xe4ae, fontFamily: 'Phosphor');
+  static const user = IconData(0xe4c2, fontFamily: 'Phosphor');
   static const wine = IconData(0xe6b2, fontFamily: 'Phosphor');
   static const x = IconData(0xe4f6, fontFamily: 'Phosphor');
 }
@@ -60,4 +61,7 @@ class PhFill {
   static const flame = IconData(0xe624, fontFamily: 'PhosphorFill');
   static const gearSix = IconData(0xe272, fontFamily: 'PhosphorFill');
   static const listChecks = IconData(0xeadc, fontFamily: 'PhosphorFill');
+  static const user = IconData(0xe4c2, fontFamily: 'PhosphorFill');
+  static const play = IconData(0xe3d0, fontFamily: 'PhosphorFill');
+  static const pause = IconData(0xe39e, fontFamily: 'PhosphorFill');
 }

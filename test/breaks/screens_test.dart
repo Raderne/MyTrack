@@ -39,9 +39,9 @@ void main() {
             return const BreaksPage();
           },
         ),
-      Builder(builder: (c) => page([for (final (_, w) in breaksToday(c, () {})) w])),
-      Builder(builder: (c) => page(breaksStats(c))),
-      Builder(builder: (c) => page(breaksSettings(c))),
+      page([breaksToday(() {})]),
+      page([breaksStats()]),
+      BreakSettings(onSchedule: () {}),
       BreakRun(at, ms),
       BreakRun(at, [desk.moves.last]), // timed hold
       Reminder(at, ms),
@@ -57,11 +57,7 @@ void main() {
       await t.pump(const Duration(seconds: 1));
       expect(t.takeException(), isNull, reason: '${w.runtimeType}');
     }
-    await t.pumpWidget(
-      MaterialApp(
-        home: Scaffold(body: Builder(builder: (c) => page(breaksSettings(c)))),
-      ),
-    );
+    await t.pumpWidget(MaterialApp(home: Scaffold(body: page(breaksSettings()))));
     expect(find.text('Allow full-screen reminders'), findsOneWidget);
     fullScreenOk.value = true;
     await t.pumpWidget(const SizedBox()); // drop BreakRun's timer
@@ -106,7 +102,7 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.text('Done, next move'));
     await t.pump();
-    expect(find.text('GET READY · UP NEXT'), findsOneWidget); // 10 s to get into position by default
+    expect(find.text('Get ready, up next'), findsOneWidget); // 10 s to get into position by default
     expect(find.text('10'), findsOneWidget);
     await t.tap(find.text('Start now'));
     await t.pump();

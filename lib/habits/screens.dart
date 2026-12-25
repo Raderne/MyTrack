@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../core/format.dart';
 import '../core/ph.dart';
 import '../core/theme.dart';
 import '../core/widgets.dart';
@@ -21,111 +22,70 @@ class Detail extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    body: SafeArea(
-      child: ListenableBuilder(
-        listenable: store,
-        builder: (context, _) {
-          final v = store.view(id);
-          if (v == null) return const SizedBox();
-          final target = v.target;
-          Widget tile(String label, String value) => Expanded(
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              decoration: BoxDecoration(color: surface, borderRadius: BorderRadius.circular(8)),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(label, style: ts(11, c: n500)),
-                  const SizedBox(height: 2),
-                  Text(value, style: ts(15, w: w5)),
-                ],
-              ),
-            ),
-          );
-          return Column(
+    backgroundColor: surface,
+    body: ListenableBuilder(
+      listenable: store,
+      builder: (context, _) {
+        final v = store.view(id);
+        if (v == null) return const SizedBox();
+        final n = v.ints.length; // the first entry only starts the clock
+        return BlockPage(
+          top: lilac.field,
+          head: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               topBar(
                 context,
                 Ph.caretLeft,
                 v.habit.name,
-                Row(
-                  children: [
-                    const Icon(PhFill.flame, size: 13, color: accent),
-                    const SizedBox(width: 4),
-                    Text('${v.streak} in a row', style: ts(13, c: n300)),
-                    IconButton(
-                      tooltip: 'Delete habit',
-                      onPressed: () => deleteHabit(context, v.habit),
-                      icon: const Icon(Ph.trash, size: 18, color: n500),
-                    ),
-                  ],
-                ),
-              ),
-              Expanded(
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
-                  children: [
-                    Text('Since last slip', style: ts(12, c: n500)),
-                    const SizedBox(height: 2),
-                    Text(
-                      clock(v.el),
-                      style: ts(46, w: w5, ls: -0.03, h: 1.1).copyWith(fontFeatures: tabular),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(v.statusText, style: ts(13, c: statusColor(v))),
-                    const SizedBox(height: 14),
-                    Bar(v.pct, h: 6),
-                    const SizedBox(height: 18),
-                    Row(
-                      spacing: 8,
-                      children: [
-                        tile('To beat', target == null ? '—' : fmt(target)),
-                        v.best
-                            ? tile('Last', v.ints.isEmpty ? '—' : fmt(v.ints.last))
-                            : tile('Best', v.bestInterval == null ? '—' : fmt(v.bestInterval!)),
-                        tile('Slips', '${v.habit.slips.length}'),
-                      ],
-                    ),
-                    const SizedBox(height: 18),
-                    Card2(
-                      pad: const EdgeInsets.fromLTRB(14, 14, 14, 10),
-                      child: Column(
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text('Intervals', style: ts(12, w: w5)),
-                              Flexible(
-                                child: Text(
-                                  'dashed = current',
-                                  textAlign: TextAlign.right,
-                                  style: ts(12, c: n500),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 12),
-                          SizedBox(height: 120, child: _Bars(v)),
-                        ],
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(0, 18, 0, 6),
-                      child: Text('History', style: ts(12, w: w5)),
-                    ),
-                    for (final i in [for (var i = v.ints.length - 1; i >= max(0, v.ints.length - 8); i--) i])
-                      _HistoryRow(v, i),
-                  ],
-                ),
+                RoundButton(Ph.trash, 'Delete habit', () => deleteHabit(context, v.habit), quiet: true),
               ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 22),
-                child: Primary('I did it — log slip', icon: Ph.handPalm, onTap: () => logSlip(context, id)),
+                padding: const EdgeInsets.fromLTRB(24, 10, 24, 26),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Big(fmt(v.el), size: 112),
+                    const SizedBox(height: 14),
+                    Text(v.statusText, style: ts(19, w: w7)),
+                    if (v.target != null) ...[const SizedBox(height: 12), Bar(v.pct, h: 20)],
+                    if (v.ints.isNotEmpty) ...[
+                      const SizedBox(height: 24),
+                      Text('Your last gaps', style: ts(17, w: w7)),
+                      const SizedBox(height: 8),
+                      _Bars(v),
+                    ],
+                  ],
+                ),
               ),
             ],
-          );
-        },
-      ),
+          ),
+          blocks: [
+            Block.sheet(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 12,
+                    children: [
+                      Text('History', style: ts(20, w: w8, ls: -0.01)),
+                      Text('$n slip${n == 1 ? '' : 's'}, ${v.streak} in a row', style: ts(16, w: w6)),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  if (v.ints.isEmpty)
+                    Text('Your finished gaps show up here.', style: ts(16, c: n500))
+                  else
+                    lined([for (var i = v.ints.length - 1; i >= max(0, v.ints.length - 8); i--) _HistoryRow(v, i)]),
+                ],
+              ),
+            ),
+          ],
+          bottom: Primary('I did it, log a slip', icon: Ph.handPalm, onTap: () => logSlip(context, id)),
+        );
+      },
     ),
   );
 }
@@ -134,9 +94,8 @@ Future<void> deleteHabit(BuildContext context, Habit h) async {
   final ok = await showDialog<bool>(
     context: context,
     builder: (c) => AlertDialog(
-      backgroundColor: surface,
       title: Text('Delete ${h.name}?'),
-      content: const Text('The habit and all its intervals are deleted. This cannot be undone.'),
+      content: const Text('The habit and all its gaps are deleted. This cannot be undone.'),
       actions: [
         TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
         TextButton(
@@ -152,59 +111,51 @@ Future<void> deleteHabit(BuildContext context, Habit h) async {
   await store.deleteHabit(h.id);
 }
 
+/// The last 6 finished gaps and the running one, each with its length and the day it ended. Bright: it beat its bar.
 class _Bars extends StatelessWidget {
   const _Bars(this.v);
   final HabitView v;
   @override
   Widget build(BuildContext context) {
-    final ints = v.ints, bars = v.bars, start = max(0, ints.length - 6), shown = ints.sublist(start);
-    final top = [v.el, ...shown, 1].reduce(max);
-    double h(int ms) => max(0.06, ms / top);
-    return LayoutBuilder(
-      builder: (_, c) => Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        spacing: 7,
+    final ints = v.ints, bars = v.bars, start = max(0, ints.length - 6);
+    final top = [v.el, ...ints.sublist(start), 1].reduce(max);
+    Widget cell(String len, int ms, String day, Color c) => Expanded(
+      child: Column(
         children: [
-          for (var i = start; i < ints.length; i++)
-            Expanded(
-              child: Container(
-                height: c.maxHeight * h(ints[i]),
-                decoration: BoxDecoration(
-                  color: bars[i] == null || ints[i] > bars[i]! ? a600 : fail.withValues(alpha: .45),
-                  borderRadius: BorderRadius.circular(5),
-                ),
-              ),
-            ),
-          Expanded(
-            child: CustomPaint(
-              painter: _Dashed(),
-              child: SizedBox(height: c.maxHeight * h(v.el)),
-            ),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(len, style: ts(13, w: w6)),
+          ),
+          const SizedBox(height: 6),
+          Container(
+            height: max(8, 128 * ms / top),
+            decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(10)),
+          ),
+          const SizedBox(height: 6),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(day, style: ts(13, w: w6)),
           ),
         ],
       ),
     );
+    DateTime end(int i) => DateTime.fromMillisecondsSinceEpoch(v.habit.slips[i + 1]);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      spacing: 6,
+      children: [
+        for (var i = start; i < ints.length; i++)
+          cell(
+            fmt(ints[i]).replaceFirst(RegExp(r' 0+[hms]$'), ''),
+            ints[i],
+            // The month once, then again only when it changes.
+            i == start || end(i).month != end(i - 1).month ? shortDate(end(i)) : '${end(i).day}',
+            bars[i] == null || ints[i] > bars[i]! ? lilac.bright : lilac.mid,
+          ),
+        cell(fmt(v.el), v.el, 'Now', text),
+      ],
+    );
   }
-}
-
-/// The in-progress bar: accent-900 fill with a dashed accent edge.
-class _Dashed extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final rr = RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(5));
-    canvas.drawRRect(rr, Paint()..color = a900);
-    final stroke = Paint()
-      ..color = accent
-      ..style = PaintingStyle.stroke;
-    for (final m in (Path()..addRRect(rr.deflate(0.5))).computeMetrics()) {
-      for (var d = 0.0; d < m.length; d += 6) {
-        canvas.drawPath(m.extractPath(d, d + 3), stroke);
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_Dashed old) => false;
 }
 
 class _HistoryRow extends StatelessWidget {
@@ -213,35 +164,25 @@ class _HistoryRow extends StatelessWidget {
   final int i;
   @override
   Widget build(BuildContext context) {
-    final len = v.ints[i], prev = v.bars[i], up = prev == null || len > prev; // prev: the bar it had to beat
-    final color = prev == null ? n500 : (up ? a300 : fail);
-    final icon = prev == null ? Ph.flag : (up ? Ph.trendUp : Ph.trendDown);
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 9),
-          child: Row(
-            children: [
-              Icon(icon, size: 15, color: color),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(fmt(len), style: ts(13, w: w5)),
-              ),
-              Text(prev == null ? 'first' : '${up ? '+' : '−'}${fmt((len - prev).abs())}', style: ts(12, c: color)),
-              const SizedBox(width: 12),
-              SizedBox(
-                width: 96,
-                child: Text(
-                  shortStamp(DateTime.fromMillisecondsSinceEpoch(v.habit.slips[i + 1])),
-                  textAlign: TextAlign.right,
-                  style: ts(12, c: n500),
-                ),
-              ),
-            ],
+    final len = v.ints[i], bar = v.bars[i], at = DateTime.fromMillisecondsSinceEpoch(v.habit.slips[i + 1]);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 13),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 84,
+            child: Text(fmt(len), style: ts(16, w: w8)),
           ),
-        ),
-        const FadeRule(),
-      ],
+          Expanded(
+            child: Text('${weekdays[at.weekday - 1].substring(0, 3)}, ${shortDate(at)}', style: ts(16, c: n500)),
+          ),
+          Text(switch (bar) {
+            null => 'First',
+            _ when len > bar => '${fmt(len - bar)} longer',
+            _ => '${fmt(bar - len)} short',
+          }, style: ts(16, w: w6, c: bar != null && len > bar ? lilac.bright : text)),
+        ],
+      ),
     );
   }
 }
@@ -256,16 +197,10 @@ Future<void> logSlip(BuildContext context, int id) async {
   final confirmed = await showModalBottomSheet<bool>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: surface,
-    barrierColor: Colors.black.withValues(alpha: .6),
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      side: BorderSide(color: n500),
-    ),
     // Scrolls when the keyboard leaves too little room for the whole sheet.
     builder: (c) => SingleChildScrollView(
       child: Padding(
-        padding: EdgeInsets.fromLTRB(20, 10, 20, 24 + MediaQuery.viewInsetsOf(c).bottom),
+        padding: EdgeInsets.fromLTRB(24, 12, 24, 24 + MediaQuery.viewInsetsOf(c).bottom),
         child: ListenableBuilder(
           listenable: store,
           builder: (c, _) {
@@ -283,49 +218,35 @@ Future<void> logSlip(BuildContext context, int id) async {
                       decoration: BoxDecoration(color: n700, borderRadius: BorderRadius.circular(2)),
                     ),
                   ),
-                  Text('Log a slip · ${v.habit.name}', style: ts(12, c: n500)),
-                  const SizedBox(height: 4),
-                  Text('This interval: ${fmt(v.el)}', style: ts(22, w: w5)),
-                  const SizedBox(height: 4),
+                  Text(v.habit.name, style: ts(17, w: w7)),
+                  const SizedBox(height: 10),
+                  Big(fmt(v.el), size: 72),
+                  const SizedBox(height: 10),
                   Text(
                     t == null
-                        ? 'First interval. This becomes the bar.'
+                        ? 'Your first gap. It sets the bar.'
                         : v.beat
-                        ? 'Longer than your ${v.barName} (${fmt(t)}). This one passes.'
-                        : 'Not longer than your ${v.barName} (${fmt(t)}). Logging now is a fail.',
-                    style: ts(13, c: v.passing ? a300 : fail),
+                        ? 'Longer than your ${v.barName}, ${fmt(t)}. This one counts.'
+                        : '${fmt(t - v.el)} short of your ${v.barName}.${v.streak == 0 ? '' : ' Logging now ends your streak of ${v.streak}.'}',
+                    style: ts(17, w: w6, h: 1.35, c: v.passing ? lilac.bright : fail),
                   ),
                   const SizedBox(height: 18),
-                  Text.rich(
-                    TextSpan(
-                      children: [
-                        const TextSpan(text: 'Trigger '),
-                        TextSpan(
-                          text: '· optional',
-                          style: ts(12, c: n600),
-                        ),
-                      ],
-                    ),
-                    style: ts(12, c: n400),
-                  ),
+                  Text('What set it off? (optional)', style: ts(17, w: w7)),
                   const SizedBox(height: 8),
                   Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
+                    spacing: 8,
+                    runSpacing: 8,
                     children: [
                       for (final t in _triggers)
                         Pill(
                           t,
-                          h: 34,
-                          px: 13,
-                          fs: 12.5,
                           on: picked.contains(t),
                           onTap: () => set(() => picked.contains(t) ? picked.remove(t) : picked.add(t)),
                         ),
                     ],
                   ),
                   const SizedBox(height: 12),
-                  _Input(note, 'Add a note', h: 42, fs: 13, fill: bg),
+                  _Input(note, 'Add a note', fill: bg),
                   const SizedBox(height: 18),
                   Row(
                     spacing: 8,
@@ -334,17 +255,13 @@ Future<void> logSlip(BuildContext context, int id) async {
                         child: TextButton(
                           onPressed: () => Navigator.pop(c, false),
                           style: TextButton.styleFrom(
-                            minimumSize: const Size.fromHeight(46),
-                            foregroundColor: accent,
-                            textStyle: ts(14, w: w5),
+                            minimumSize: const Size.fromHeight(60),
+                            textStyle: ts(17, w: w7),
                           ),
                           child: const Text('Cancel'),
                         ),
                       ),
-                      Expanded(
-                        flex: 2,
-                        child: Primary('Log slip now', h: 46, fs: 14, onTap: () => Navigator.pop(c, true)),
-                      ),
+                      Expanded(flex: 2, child: Primary('Log slip now', onTap: () => Navigator.pop(c, true))),
                     ],
                   ),
                 ],
@@ -372,74 +289,51 @@ class Result extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ok = v.passing, t = v.target;
-    final color = ok ? a300 : fail;
     final body = t == null
-        ? 'Bar set at ${fmt(v.el)}. Next interval must beat it.'
+        ? 'That sets the bar. Your next gap must be longer.'
         : ok
-        ? 'You beat your ${v.barName} by ${fmt(v.el - t)}. ${fmt(v.el)} is the new bar. Streak: ${v.streak}.'
-        : 'You lasted ${fmt(v.el)}. That is ${fmt(t - v.el)} short of your ${v.barName}. '
-              'Your streak of ${v.streak} is gone. Next interval must beat ${fmt(v.best ? t : v.el)}.';
-    Widget tile(String label, String value, Color c) => Expanded(
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        decoration: BoxDecoration(color: surface, borderRadius: BorderRadius.circular(8)),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(label, style: ts(11, c: n500)),
-            Text(
-              value,
-              style: ts(18, w: w5, c: c),
-            ),
-          ],
-        ),
-      ),
-    );
+        ? '${fmt(v.el - t)} longer than your ${v.barName}. That makes ${v.streak} in a row.'
+        : '${fmt(t - v.el)} short of your ${v.barName}. '
+              '${v.streak == 0 ? '' : 'Your streak of ${v.streak} is over. '}'
+              'Your next gap must be longer than ${fmt(v.best ? t : v.el)}.';
     return Scaffold(
-      body: Container(
-        decoration: BoxDecoration(
-          gradient: ok
-              ? null
-              : const LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [Color(0xFF301718), bg],
-                  stops: [0, .6],
-                ),
-        ),
-        padding: const EdgeInsets.fromLTRB(28, 120, 28, 28),
-        child: SafeArea(
-          top: false,
+      backgroundColor: ok ? lilac.field : _missed,
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 32, 24, 20),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                width: 84,
-                height: 84,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(color: color),
-                  boxShadow: [
-                    BoxShadow(color: (ok ? accent : const Color(0xFFD06B70)).withValues(alpha: .45), blurRadius: 40),
-                  ],
-                  color: ok ? bg : const Color(0xFF301718),
+              Expanded(
+                child: SingleChildScrollView(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        width: 84,
+                        height: 84,
+                        decoration: BoxDecoration(shape: BoxShape.circle, color: ok ? lilac.bright : fail),
+                        child: Icon(ok ? Ph.trendUp : Ph.x, size: 40, color: ink),
+                      ),
+                      const SizedBox(height: 32),
+                      Text(
+                        t == null
+                            ? 'Your first gap'
+                            : ok
+                            ? 'Longer than your ${v.barName}'
+                            : 'Not long enough',
+                        style: ts(24, w: w8, ls: -0.02, h: 1.1),
+                      ),
+                      const SizedBox(height: 10),
+                      Big(fmt(v.el), size: 104),
+                      const SizedBox(height: 18),
+                      Text(body, style: ts(19, w: w5, h: 1.4)),
+                    ],
+                  ),
                 ),
-                child: Icon(ok ? Ph.trendUp : Ph.x, size: 38, color: color),
               ),
-              const SizedBox(height: 28),
-              Text(ok ? 'Passed.' : 'Failed.', style: ts(34, w: w5, ls: -0.02, h: 1.15)),
-              const SizedBox(height: 10),
-              Text(body, style: ts(15, c: n300, h: 1.5)),
-              const SizedBox(height: 28),
-              Row(
-                spacing: 8,
-                children: [
-                  tile('This interval', fmt(v.el), color),
-                  tile(v.best ? 'Best' : 'Previous', t == null ? '—' : fmt(t), text),
-                ],
-              ),
-              const Spacer(),
-              Primary(ok ? 'Start next interval' : 'Accept and restart', onTap: () => Navigator.pop(context)),
+              const SizedBox(height: 16),
+              Primary('Start the next gap', onTap: () => Navigator.pop(context)),
             ],
           ),
         ),
@@ -447,6 +341,9 @@ class Result extends StatelessWidget {
     );
   }
 }
+
+/// The field behind a gap that fell short.
+const _missed = Color(0xFF4E1A2B);
 
 // ——— add habit ———
 
@@ -477,7 +374,7 @@ class _AddHabitState extends State<AddHabit> {
   Widget build(BuildContext context) {
     Widget label(String s, double top) => Padding(
       padding: EdgeInsets.only(top: top, bottom: 8),
-      child: Text(s, style: ts(12, c: n400)),
+      child: Text(s, style: ts(17, w: w7)),
     );
     return Scaffold(
       body: SafeArea(
@@ -486,13 +383,13 @@ class _AddHabitState extends State<AddHabit> {
             topBar(context, Ph.x, 'New habit'),
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
                 children: [
                   Padding(
                     padding: const EdgeInsets.only(bottom: 6),
-                    child: Text('What do you want to do less?', style: ts(12, c: n400)),
+                    child: Text('What do you want to do less?', style: ts(17, w: w7)),
                   ),
-                  _Input(name, 'e.g. Nail biting', h: 46, fs: 15, fill: surface, autofocus: true),
+                  _Input(name, 'e.g. Nail biting', fill: surface, autofocus: true),
                   label('Icon', 20),
                   GridView.count(
                     crossAxisCount: 6,
@@ -503,41 +400,35 @@ class _AddHabitState extends State<AddHabit> {
                     children: [
                       for (final MapEntry(:key, value: data) in icons.entries)
                         Material(
-                          color: icon == key ? a900 : surface,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            side: BorderSide(color: icon == key ? accent : n800),
-                          ),
+                          color: icon == key ? lilac.bright : surface,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                           child: InkWell(
-                            customBorder: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                            borderRadius: BorderRadius.circular(16),
                             onTap: () => setState(() => icon = key),
-                            child: Icon(data, size: 20, color: icon == key ? a200 : n400),
+                            child: Icon(data, size: 24, color: icon == key ? ink : text),
                           ),
                         ),
                     ],
                   ),
                   label('When did it last happen?', 20),
                   Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
+                    spacing: 8,
+                    runSpacing: 8,
                     children: [for (final (l, h) in _ago) Pill(l, on: ago == h, onTap: () => setState(() => ago = h))],
                   ),
-                  Container(
-                    margin: const EdgeInsets.only(top: 22),
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                    decoration: BoxDecoration(color: surface, borderRadius: BorderRadius.circular(8)),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 22),
                     child: Text(
-                      'Each slip ends an interval. The next one must run longer than '
-                      '${store.prefs['beatBest']! ? 'your best so far' : 'the one before'}. '
-                      'Shorter or equal is a fail — no exceptions.',
-                      style: ts(12, c: n400, h: 1.5),
+                      'Each slip ends a gap. The next one must be longer than '
+                      '${store.prefs['beatBest']! ? 'your best so far' : 'the one before'}, or your streak starts over.',
+                      style: ts(16, c: n500, h: 1.45),
                     ),
                   ),
                 ],
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 22),
+              padding: const EdgeInsets.fromLTRB(24, 12, 24, 20),
               child: Primary('Start the clock', onTap: name.text.trim().isEmpty ? null : save),
             ),
           ],
@@ -548,36 +439,30 @@ class _AddHabitState extends State<AddHabit> {
 }
 
 class _Input extends StatelessWidget {
-  const _Input(this.c, this.hint, {required this.h, required this.fs, required this.fill, this.autofocus = false});
+  const _Input(this.c, this.hint, {required this.fill, this.autofocus = false});
   final TextEditingController c;
   final String hint;
-  final double h, fs;
   final Color fill;
   final bool autofocus;
   @override
   Widget build(BuildContext context) {
-    final edge = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(8),
-      borderSide: const BorderSide(color: n800),
+    OutlineInputBorder edge(Color c) => OutlineInputBorder(
+      borderRadius: BorderRadius.circular(18),
+      borderSide: BorderSide(color: c, width: 2),
     );
-    return SizedBox(
-      height: h,
-      child: TextField(
-        controller: c,
-        autofocus: autofocus,
-        textCapitalization: TextCapitalization.sentences,
-        style: ts(fs, c: text),
-        cursorColor: accent,
-        decoration: InputDecoration(
-          hintText: hint,
-          hintStyle: ts(fs, c: n600),
-          filled: true,
-          fillColor: fill,
-          contentPadding: const EdgeInsets.symmetric(horizontal: 14),
-          border: edge,
-          enabledBorder: edge,
-          focusedBorder: edge.copyWith(borderSide: const BorderSide(color: accent)),
-        ),
+    return TextField(
+      controller: c,
+      autofocus: autofocus,
+      textCapitalization: TextCapitalization.sentences,
+      style: ts(17, c: text),
+      decoration: InputDecoration(
+        hintText: hint,
+        hintStyle: ts(17, c: n500),
+        filled: true,
+        fillColor: fill,
+        contentPadding: const EdgeInsets.all(16),
+        enabledBorder: edge(n800),
+        focusedBorder: edge(lilac.bright),
       ),
     );
   }

@@ -200,14 +200,14 @@ void _toast(BuildContext context, String s, {SnackBarAction? action}) =>
 Widget _row(IconData icon, String label, String sub, VoidCallback onTap, {bool strong = false}) => InkWell(
   onTap: onTap,
   child: Padding(
-    padding: const EdgeInsets.symmetric(vertical: 12),
+    padding: const EdgeInsets.symmetric(vertical: 14),
     child: Row(
       children: [
         Container(
-          width: 34,
-          height: 34,
-          decoration: BoxDecoration(color: strong ? a800 : a900, borderRadius: BorderRadius.circular(10)),
-          child: Icon(icon, size: 17, color: strong ? a200 : a300),
+          width: 48,
+          height: 48,
+          decoration: BoxDecoration(color: strong ? lilac.bright : lilac.field, shape: BoxShape.circle),
+          child: Icon(icon, size: 22, color: strong ? ink : lilac.big),
         ),
         const SizedBox(width: 12),
         Expanded(
@@ -216,62 +216,72 @@ Widget _row(IconData icon, String label, String sub, VoidCallback onTap, {bool s
             children: [
               Text(
                 label,
-                style: ts(13.5, w: w5, c: strong ? a300 : text),
+                style: ts(17, w: w7, c: strong ? lilac.bright : text),
               ),
               const SizedBox(height: 1),
-              Text(sub, style: ts(11.5, c: n500)),
+              Text(sub, style: ts(15, c: n500)),
             ],
           ),
         ),
-        const Icon(Ph.caretRight, size: 14, color: n500),
+        const Icon(Ph.caretRight, size: 16),
       ],
     ),
   ),
 );
 
-/// The Backup group on You.
-List<Widget> backupSection(BuildContext context, List<Module> modules) {
-  const rule = Divider(height: 1, color: Color(0x14E9E9ED));
-  final last = lastBackup.value, undo = undoUntil.value;
-  return [
-    Card2(
-      pad: const EdgeInsets.symmetric(horizontal: 14),
-      child: Column(
-        children: [
-          _row(
-            Ph.downloadSimple,
-            'Back up now',
-            last == null ? 'Never backed up' : 'Last backup: ${_ago(last)}',
-            () => backUpNow(context, modules),
-          ),
-          rule,
-          _row(
-            Ph.uploadSimple,
-            'Restore from file',
-            'Pick a MyTrack backup (.json)',
-            () => pickRestore(context, modules),
-          ),
-          if (undo != null) ...[
-            rule,
-            _row(
-              Ph.arrowCounterClockwise,
-              'Undo restore',
-              'Back to your data from before · until ${shortDate(DateTime.fromMillisecondsSinceEpoch(undo))}',
-              () => _undo(context, modules),
-              strong: true,
+/// Backup and restore, opened from You.
+class BackupPage extends StatelessWidget {
+  const BackupPage(this.modules, {super.key});
+  final List<Module> modules;
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: ListenableBuilder(
+      listenable: Listenable.merge([lastBackup, undoUntil]),
+      builder: (context, _) => BlockPage(
+        head: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            topBar(context, Ph.caretLeft, 'Backup and restore'),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 10, 24, 28),
+              child: Text(
+                'A file is the copy you control. Android also keeps one in your Google account about once a night, '
+                'and puts it back if you reinstall.',
+                style: ts(17, w: w5, h: 1.4),
+              ),
             ),
           ],
+        ),
+        blocks: [
+          Block.sheet(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: backupSection(context, modules)),
+          ),
         ],
       ),
     ),
-    Padding(
-      padding: const EdgeInsets.fromLTRB(4, 10, 4, 0),
-      child: Text(
-        'Android also keeps a copy in your Google account about once a night, and puts it back if you reinstall. '
-        'A file is the copy you control.',
-        style: ts(11.5, c: n500, h: 1.5),
+  );
+}
+
+List<Widget> backupSection(BuildContext context, List<Module> modules) {
+  final last = lastBackup.value, undo = undoUntil.value;
+  return [
+    lined([
+      _row(
+        Ph.downloadSimple,
+        'Back up now',
+        last == null ? 'Never backed up' : 'Last backup: ${_ago(last)}',
+        () => backUpNow(context, modules),
       ),
-    ),
+      _row(Ph.uploadSimple, 'Restore from file', 'Pick a MyTrack backup (.json)', () => pickRestore(context, modules)),
+      if (undo != null)
+        _row(
+          Ph.arrowCounterClockwise,
+          'Undo restore',
+          'Back to your data from before, until ${shortDate(DateTime.fromMillisecondsSinceEpoch(undo))}',
+          () => _undo(context, modules),
+          strong: true,
+        ),
+    ]),
   ];
 }
 
@@ -291,27 +301,26 @@ Future<void> backUpNow(BuildContext context, List<Module> modules) async {
   if (!context.mounted) return;
   final save = await showModalBottomSheet<bool>(
     context: context,
-    backgroundColor: surface,
     isScrollControlled: true,
     showDragHandle: true,
     builder: (c) => SafeArea(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+        padding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('Back up MyTrack', style: ts(18, w: w5)),
+            Text('Back up MyTrack', style: ts(22, w: w8)),
             const SizedBox(height: 4),
             Text(
               'One file with everything below. Restore it on this phone or a new one.',
-              style: ts(12.5, c: n500, h: 1.4),
+              style: ts(15, c: n500, h: 1.4),
             ),
             const SizedBox(height: 16),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
               decoration: BoxDecoration(
                 color: bg,
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(20),
                 border: Border.all(color: n800),
               ),
               child: Column(
@@ -322,16 +331,16 @@ Future<void> backUpNow(BuildContext context, List<Module> modules) async {
                         padding: const EdgeInsets.symmetric(vertical: 10),
                         child: Row(
                           children: [
-                            const Icon(Ph.check, size: 16, color: a300),
+                            Icon(Ph.check, size: 16, color: lilac.bright),
                             const SizedBox(width: 12),
                             Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(m.name, style: ts(13.5, w: w5)),
+                                  Text(m.name, style: ts(17, w: w7)),
                                   Text(
                                     '${h.describe((b['modules'] as Map)[h.key] as Map<String, Object?>)} · settings',
-                                    style: ts(11.5, c: n500),
+                                    style: ts(15, c: n500),
                                   ),
                                 ],
                               ),
@@ -345,17 +354,17 @@ Future<void> backUpNow(BuildContext context, List<Module> modules) async {
             const SizedBox(height: 14),
             Container(
               padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(color: a900, borderRadius: BorderRadius.circular(12)),
+              decoration: BoxDecoration(color: lilac.field, borderRadius: BorderRadius.circular(20)),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Icon(Ph.lock, size: 16, color: a300),
+                  Icon(Ph.lock, size: 16, color: lilac.bright),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
                       "The file isn't encrypted, and your slip notes and triggers are in it. Keep it somewhere "
-                      'private — your own Drive or files, not a shared chat.',
-                      style: ts(12, c: a200, h: 1.5),
+                      'private, like your own Drive, not a shared chat.',
+                      style: ts(15, c: lilac.big, h: 1.5),
                     ),
                   ),
                 ],
@@ -364,14 +373,14 @@ Future<void> backUpNow(BuildContext context, List<Module> modules) async {
             const SizedBox(height: 14),
             Text(
               '$name · ${(bytes.length / 1024).ceil()} KB',
-              style: ts(12, c: n400).copyWith(fontFeatures: tabular),
+              style: ts(15, c: n400).copyWith(fontFeatures: tabular),
             ),
             const SizedBox(height: 16),
             Primary('Save file…', onTap: () => Navigator.pop(c, true)),
             const SizedBox(height: 4),
             TextButton(
               onPressed: () => Navigator.pop(c, false),
-              style: TextButton.styleFrom(foregroundColor: n400, minimumSize: const Size.fromHeight(44)),
+              style: TextButton.styleFrom(foregroundColor: n400, minimumSize: const Size.fromHeight(52)),
               child: const Text('Cancel'),
             ),
           ],
@@ -446,8 +455,7 @@ class _RestorePageState extends State<RestorePage> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        backgroundColor: surface,
-        title: Text('Replace your data?', style: ts(18, w: w5)),
+        title: Text('Replace your data?', style: ts(22, w: w8)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -462,20 +470,20 @@ class _RestorePageState extends State<RestorePage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(m.name, style: ts(13, w: w5)),
+                      Text(m.name, style: ts(16, w: w5)),
                       const SizedBox(height: 4),
                       Text(
                         '${now[h.key] ?? '…'}  →  ${h.describe(f.sections[h.key]!)}',
-                        style: ts(12.5, c: n300).copyWith(fontFeatures: tabular),
+                        style: ts(15, c: n300).copyWith(fontFeatures: tabular),
                       ),
                     ],
                   ),
                 ),
             const SizedBox(height: 4),
             Text(
-              'Anything you logged after $at goes away. Your current data is set aside first, so Undo restore '
-              'on You can bring it back for $undoDays days.',
-              style: ts(12.5, c: n300, h: 1.5),
+              'Anything you logged after $at goes away. Your current data is set aside first, so Undo restore, '
+              'under Backup and restore, can bring it back for $undoDays days.',
+              style: ts(15, c: n300, h: 1.5),
             ),
           ],
         ),
@@ -504,13 +512,16 @@ class _RestorePageState extends State<RestorePage> {
       }
     } catch (e) {
       if (mounted) setState(() => busy = false);
-      if (ctx.mounted) _toast(ctx, 'Restore stopped: $e. Undo restore on You puts everything back.');
+      if (ctx.mounted) {
+        _toast(ctx, 'Restore stopped: $e. Undo restore, under Backup and restore, puts everything back.');
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final f = widget.file, t = f.at.toLocal();
+
     return Scaffold(
       body: SafeArea(
         child: Column(
@@ -520,22 +531,14 @@ class _RestorePageState extends State<RestorePage> {
               child: page([
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: n800),
-                    gradient: const LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [a900, surface],
-                    ),
-                  ),
+                  decoration: BoxDecoration(borderRadius: BorderRadius.circular(20), color: lilac.field),
                   child: Row(
                     children: [
                       Container(
                         width: 44,
                         height: 44,
-                        decoration: BoxDecoration(color: a800, borderRadius: BorderRadius.circular(12)),
-                        child: const Icon(Ph.fileText, size: 22, color: a200),
+                        decoration: BoxDecoration(color: lilac.fill, borderRadius: BorderRadius.circular(16)),
+                        child: Icon(Ph.fileText, size: 22, color: lilac.big),
                       ),
                       const SizedBox(width: 14),
                       Expanded(
@@ -544,14 +547,14 @@ class _RestorePageState extends State<RestorePage> {
                           children: [
                             Text(
                               f.name.isEmpty ? 'MyTrack backup' : f.name,
-                              style: ts(14, w: w5),
+                              style: ts(17, w: w7),
                               overflow: TextOverflow.ellipsis,
                             ),
                             const SizedBox(height: 2),
                             Text(
                               'Saved ${shortDate(t)}, ${t.year} · ${t.hour}:${'${t.minute}'.padLeft(2, '0')}'
                               '${f.appVersion.isEmpty ? '' : ' · MyTrack ${f.appVersion}'}',
-                              style: ts(12, c: n400),
+                              style: ts(15, c: n400),
                             ),
                           ],
                         ),
@@ -569,13 +572,14 @@ class _RestorePageState extends State<RestorePage> {
                           value: picked.contains(h.key),
                           onChanged: (v) => setState(() => v! ? picked.add(h.key) : picked.remove(h.key)),
                           controlAffinity: ListTileControlAffinity.leading,
-                          activeColor: accent,
+                          activeColor: lilac.bright,
+                          checkColor: ink,
                           contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-                          title: Text(m.name, style: ts(14, w: w5)),
+                          title: Text(m.name, style: ts(17, w: w7)),
                           subtitle: Text(
                             'In the file: ${h.describe(f.sections[h.key]!)}\n'
                             'On this phone now: ${now[h.key] ?? '…'}',
-                            style: ts(12, c: n400, h: 1.45),
+                            style: ts(15, c: n400, h: 1.45),
                           ),
                         ),
                     ],
@@ -585,7 +589,7 @@ class _RestorePageState extends State<RestorePage> {
                 Text(
                   "Restoring replaces what's checked; it doesn't merge. Your current data is set aside first, "
                   'so you can undo this.',
-                  style: ts(12, c: n400, h: 1.5),
+                  style: ts(15, c: n400, h: 1.5),
                 ),
               ]),
             ),
@@ -595,14 +599,13 @@ class _RestorePageState extends State<RestorePage> {
                 children: [
                   Primary(
                     busy ? 'Restoring…' : 'Replace ${picked.length} module${picked.length == 1 ? '' : 's'}…',
-                    color: const Color(0xFFF2A2A3),
-                    border: fail,
+                    color: fail,
                     onTap: picked.isEmpty || busy ? null : _replace,
                   ),
                   const SizedBox(height: 4),
                   TextButton(
                     onPressed: () => Navigator.pop(context),
-                    style: TextButton.styleFrom(foregroundColor: n400, minimumSize: const Size.fromHeight(44)),
+                    style: TextButton.styleFrom(foregroundColor: n400, minimumSize: const Size.fromHeight(52)),
                     child: const Text('Cancel'),
                   ),
                 ],
@@ -643,9 +646,9 @@ class RefusedPage extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 18),
-              Text(error.title, style: ts(24, w: w5, ls: -0.02, h: 1.2)),
+              Text(error.title, style: ts(28, w: w8, ls: -0.02, h: 1.2)),
               const SizedBox(height: 8),
-              Text(error.body, style: ts(13.5, c: n300, h: 1.55)),
+              Text(error.body, style: ts(17, c: n300, h: 1.55)),
             ]),
           ),
           Padding(
@@ -669,7 +672,7 @@ class RefusedPage extends StatelessWidget {
                     nav.pop();
                     pickRestore(nav.context, modules);
                   },
-                  style: TextButton.styleFrom(foregroundColor: n400, minimumSize: const Size.fromHeight(44)),
+                  style: TextButton.styleFrom(foregroundColor: n400, minimumSize: const Size.fromHeight(52)),
                   child: const Text('Choose another file'),
                 ),
               ],

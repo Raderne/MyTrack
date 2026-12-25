@@ -1,250 +1,404 @@
-// Nocturne building blocks shared by every module.
-import 'dart:math';
-
+// Blocks building blocks shared by every module.
 import 'package:flutter/material.dart';
 
+import 'ph.dart';
 import 'theme.dart';
 
-/// Surface card with the 1px edge Nocturne uses instead of shadows.
-class Card2 extends StatelessWidget {
-  const Card2({
+// ——— blocks ———
+
+/// A full-width field of colour with a rounded top, stacked on the one before it by [BlockPage]. [pct] fills it from
+/// the left, so the block itself is the progress bar.
+class Block extends StatelessWidget {
+  const Block({
     super.key,
+    this.tone = lilac,
+    this.color,
+    this.pct,
+    this.onTap,
+    this.pad = const EdgeInsets.fromLTRB(24, 24, 24, 28),
     required this.child,
-    this.pad = const EdgeInsets.all(14),
-    this.onTap,
-    this.r = 14,
-    this.border = true,
   });
-  final Widget child;
-  final EdgeInsets pad;
-  final VoidCallback? onTap;
-  final double r;
-  final bool border;
-  @override
-  Widget build(BuildContext context) => Material(
-    color: surface,
-    shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(r),
-      side: border ? const BorderSide(color: n800) : BorderSide.none,
-    ),
-    clipBehavior: Clip.antiAlias,
-    child: InkWell(
-      onTap: onTap,
-      child: Padding(padding: pad, child: child),
-    ),
-  );
-}
 
-class Bar extends StatelessWidget {
-  const Bar(this.pct, {super.key, this.h = 4});
-  final double pct, h;
-  @override
-  Widget build(BuildContext context) => ClipRRect(
-    borderRadius: BorderRadius.circular(h / 2),
-    child: LinearProgressIndicator(value: pct, minHeight: h, color: accent, backgroundColor: n800),
-  );
-}
-
-/// A rule that fades out over 48px at each end.
-class FadeRule extends StatelessWidget {
-  const FadeRule({super.key});
-  @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (_, c) {
-      final f = min(0.5, 48 / c.maxWidth);
-      return Container(
-        height: 1,
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            colors: const [Colors.transparent, divider, divider, Colors.transparent],
-            stops: [0, f, 1 - f, 1],
-          ),
-        ),
-      );
-    },
-  );
-}
-
-class Pill extends StatelessWidget {
-  const Pill(this.label, {super.key, required this.on, required this.onTap, this.h = 36, this.px = 14, this.fs = 13});
-  final String label;
-  final bool on;
-  final VoidCallback onTap;
-  final double h, px, fs;
-  @override
-  Widget build(BuildContext context) => Material(
-    color: on ? a900 : Colors.transparent,
-    shape: StadiumBorder(side: BorderSide(color: on ? accent : n700)),
-    child: InkWell(
-      customBorder: const StadiumBorder(),
-      onTap: onTap,
-      child: Container(
-        height: h,
-        padding: EdgeInsets.symmetric(horizontal: px),
-        // widthFactor 1: hug the label in a Wrap; under Expanded the tight width still centers it.
-        child: Center(
-          widthFactor: 1,
-          child: Text(label, style: ts(fs, c: on ? a200 : n300)),
-        ),
-      ),
-    ),
-  );
-}
-
-/// Nocturne primary: an accent outline, never a fill.
-class Primary extends StatelessWidget {
-  const Primary(
-    this.label, {
+  /// A neutral sheet (settings, lists) that keeps [tone] for what's on it.
+  const Block.sheet({
     super.key,
-    this.icon,
-    this.onTap,
-    this.h = 48,
-    this.fs = 15,
-    this.color = accent,
-    this.border,
-  });
-  final String label;
-  final IconData? icon;
+    this.tone = lilac,
+    this.pad = const EdgeInsets.fromLTRB(24, 20, 24, 24),
+    required this.child,
+  }) : color = surface,
+       pct = null,
+       onTap = null;
+
+  final Tone tone;
+  final Color? color;
+  final double? pct;
   final VoidCallback? onTap;
-  final double h, fs;
-  final Color color;
-  final Color? border;
+  final EdgeInsets pad;
+  final Widget child;
+  Color get back => color ?? tone.field;
+
   @override
-  Widget build(BuildContext context) => Opacity(
-    opacity: onTap == null ? 0.45 : 1,
-    child: OutlinedButton(
-      onPressed: onTap,
-      style: OutlinedButton.styleFrom(
-        minimumSize: Size(double.infinity, h),
-        foregroundColor: color,
-        disabledForegroundColor: color,
-        side: BorderSide(color: border ?? color),
-        shape: const StadiumBorder(),
-        textStyle: ts(fs, w: w5),
+  Widget build(BuildContext context) => Toned(
+    tone,
+    child: Material(
+      color: back,
+      borderRadius: const BorderRadius.vertical(top: Radius.circular(36)),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Stack(
+          fit: StackFit.passthrough,
+          children: [
+            if (pct case final p?)
+              Positioned.fill(
+                child: FractionallySizedBox(
+                  alignment: Alignment.centerLeft,
+                  widthFactor: p,
+                  child: Ink(color: tone.fill),
+                ),
+              ),
+            Padding(padding: pad, child: child),
+          ],
+        ),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
+    ),
+  );
+}
+
+/// A scrolling page: [head] on [top], then [blocks] stacked under it. The last block reaches the bottom of the
+/// screen; [bottom] stays put below them.
+class BlockPage extends StatelessWidget {
+  const BlockPage({
+    super.key,
+    this.top = bg,
+    required this.head,
+    required this.blocks,
+    this.bottom,
+    this.stretch = true,
+  });
+  final Color top;
+  final Widget head;
+  final List<Block> blocks;
+  final Widget? bottom;
+
+  /// Off when the last block holds a list or a LayoutBuilder: stretching has to ask it for its own height.
+  final bool stretch;
+
+  @override
+  Widget build(BuildContext context) {
+    final inset = MediaQuery.paddingOf(context), end = blocks.isEmpty ? top : blocks.last.back;
+    Widget on(int i) => ColoredBox(color: i == 0 ? top : blocks[i - 1].back, child: blocks[i]);
+    final last = blocks.length - 1;
+    return ColoredBox(
+      color: end,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (icon != null) ...[Icon(icon, size: fs + 3), const SizedBox(width: 6)],
-          Flexible(child: Text(label, overflow: TextOverflow.ellipsis)),
+          ColoredBox(
+            color: top,
+            child: SizedBox(height: inset.top),
+          ),
+          Expanded(
+            child: CustomScrollView(
+              slivers: [
+                SliverToBoxAdapter(
+                  child: ColoredBox(color: top, child: head),
+                ),
+                for (var i = 0; i < last; i++) SliverToBoxAdapter(child: on(i)),
+                if (last >= 0)
+                  stretch
+                      ? SliverFillRemaining(hasScrollBody: false, child: on(last))
+                      : SliverToBoxAdapter(child: on(last)),
+              ],
+            ),
+          ),
+          if (bottom != null) Padding(padding: const EdgeInsets.fromLTRB(24, 12, 24, 20), child: bottom),
+          SizedBox(height: inset.bottom),
+        ],
+      ),
+    );
+  }
+}
+
+/// The one number a block is about. Shrinks to fit rather than wrap.
+class Big extends StatelessWidget {
+  const Big(this.s, {super.key, this.size = 88});
+  final String s;
+  final double size;
+  @override
+  Widget build(BuildContext context) => FittedBox(
+    fit: BoxFit.scaleDown,
+    alignment: Alignment.centerLeft,
+    child: Text(
+      s,
+      maxLines: 1,
+      style: ts(size, w: w9, ls: -0.045, h: 0.95, c: Toned.of(context).big).copyWith(fontFeatures: tabular),
+    ),
+  );
+}
+
+/// [children] in rows of [per] equal cells.
+Widget grid(int per, List<Widget> children, {double gap = 6}) => Column(
+  spacing: gap,
+  children: [
+    for (var i = 0; i < children.length; i += per)
+      Row(
+        spacing: gap,
+        children: [
+          for (var k = i; k < i + per; k++) Expanded(child: k < children.length ? children[k] : const SizedBox()),
+        ],
+      ),
+  ],
+);
+
+// ——— pages ———
+
+/// The heading of a tab.
+Widget pageTitle(String title, {Widget? trailing}) => Padding(
+  padding: const EdgeInsets.fromLTRB(24, 12, 24, 14),
+  child: ConstrainedBox(
+    constraints: const BoxConstraints(minHeight: 48),
+    child: Row(
+      children: [
+        Expanded(
+          child: Text(title, style: ts(30, w: w8, ls: -0.02, h: 1.1)),
+        ),
+        ?trailing,
+      ],
+    ),
+  ),
+);
+
+Widget page(List<Widget> children) => ListView(padding: const EdgeInsets.fromLTRB(24, 12, 24, 20), children: children);
+
+/// The heading of a pushed screen, with a button to leave it.
+Widget topBar(BuildContext context, IconData icon, String title, [Widget? trailing]) => Padding(
+  padding: const EdgeInsets.fromLTRB(24, 12, 24, 12),
+  child: Row(
+    children: [
+      RoundButton(icon, icon == Ph.x ? 'Close' : 'Back', () => Navigator.pop(context)),
+      const SizedBox(width: 14),
+      Expanded(
+        child: Text(
+          title,
+          style: ts(22, w: w8, ls: -0.02, h: 1.1),
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+        ),
+      ),
+      ?trailing,
+    ],
+  ),
+);
+
+/// A heading over a group on a page.
+Widget sectionHead(String title, {double top = 22}) => Padding(
+  padding: EdgeInsets.only(top: top, bottom: 10),
+  child: Text(title, style: ts(17, w: w8)),
+);
+
+/// [rows] with a line between each.
+Widget lined(List<Widget> rows) => Column(
+  crossAxisAlignment: CrossAxisAlignment.stretch,
+  children: [
+    for (final (i, r) in rows.indexed) ...[if (i > 0) Container(height: 2, color: n800), r],
+  ],
+);
+
+/// A row that opens something: a setting's value, a page.
+class LinkRow extends StatelessWidget {
+  const LinkRow(this.label, {super.key, this.value = '', this.sub, required this.onTap});
+  final String label, value;
+  final String? sub;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) => InkWell(
+    onTap: onTap,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(vertical: 18),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label, style: ts(17, w: w7)),
+                if (sub case final s?) Text(s, style: ts(15, c: n500, h: 1.3)),
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 160),
+            child: Text(
+              value,
+              textAlign: TextAlign.end,
+              style: ts(16, w: w5).copyWith(fontFeatures: tabular),
+            ),
+          ),
+          const SizedBox(width: 10),
+          const Icon(Ph.caretRight, size: 16, color: text),
         ],
       ),
     ),
   );
 }
 
-Widget pageTitle(String kicker, String title, {Widget? trailing}) => Padding(
-  padding: const EdgeInsets.only(bottom: 18),
-  child: Row(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Expanded(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+/// A setting that's on or off.
+class ToggleRow extends StatelessWidget {
+  const ToggleRow(this.label, this.sub, {super.key, required this.on, required this.onTap});
+  final String label, sub;
+  final bool on;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) => Semantics(
+    toggled: on,
+    child: InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 14),
+        child: Row(
           children: [
-            Text(kicker, style: ts(12, c: n500)),
-            Text(title, style: ts(28, w: w5, ls: -0.02, h: 1.15)),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(label, style: ts(17, w: w7)),
+                  const SizedBox(height: 2),
+                  Text(sub, style: ts(15, c: n500, h: 1.3)),
+                ],
+              ),
+            ),
+            const SizedBox(width: 16),
+            Toggle(on),
           ],
         ),
       ),
-      ?trailing,
-    ],
-  ),
-);
-
-Widget page(List<Widget> children) => ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 20), children: children);
-
-Widget topBar(BuildContext context, IconData icon, String title, [Widget? trailing]) => Padding(
-  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-  child: Row(
-    children: [
-      IconButton(
-        onPressed: () => Navigator.pop(context),
-        icon: Icon(icon, size: 18, color: accent),
-        constraints: const BoxConstraints.tightFor(width: 40, height: 40),
-      ),
-      const SizedBox(width: 8),
-      Expanded(
-        child: Text(title, style: ts(15, w: w5)),
-      ),
-      ?trailing,
-    ],
-  ),
-);
-
-class Toggle extends StatelessWidget {
-  const Toggle(this.on, {super.key});
-  final bool on;
-  @override
-  Widget build(BuildContext context) => AnimatedContainer(
-    duration: const Duration(milliseconds: 150),
-    width: 42,
-    height: 24,
-    padding: const EdgeInsets.all(3),
-    alignment: on ? Alignment.centerRight : Alignment.centerLeft,
-    decoration: BoxDecoration(
-      color: on ? a800 : n900,
-      borderRadius: BorderRadius.circular(12),
-      border: Border.all(color: on ? accent : n700),
-    ),
-    child: Container(
-      width: 16,
-      height: 16,
-      decoration: BoxDecoration(color: on ? a300 : n600, shape: BoxShape.circle),
     ),
   );
 }
 
-/// The heading over a section of the Today feed, with an optional "… ›" link on the right.
-Widget sectionHead(String title, {String? trailing, VoidCallback? onTap}) => InkWell(
-  onTap: onTap,
-  child: Padding(
-    padding: const EdgeInsets.only(top: 18, bottom: 10),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.end,
-      children: [
-        Text(title, style: ts(12, w: w5)),
-        const SizedBox(width: 12),
-        if (trailing != null)
-          Expanded(
-            child: Text(
-              onTap == null ? trailing : '$trailing ›',
-              textAlign: TextAlign.end,
-              overflow: TextOverflow.ellipsis,
-              style: ts(11.5, c: n500),
+// ——— controls ———
+
+class RoundButton extends StatelessWidget {
+  const RoundButton(this.icon, this.tip, this.onTap, {super.key, this.quiet = false});
+  final IconData icon;
+  final String tip;
+  final VoidCallback onTap;
+  final bool quiet;
+  @override
+  Widget build(BuildContext context) {
+    final t = Toned.of(context);
+    return IconButton(
+      tooltip: tip,
+      onPressed: onTap,
+      style: IconButton.styleFrom(
+        fixedSize: const Size.square(48),
+        backgroundColor: quiet ? t.fill : t.bright,
+        foregroundColor: quiet ? text : ink,
+      ),
+      icon: Icon(icon, size: 22),
+    );
+  }
+}
+
+/// The main button: filled with the module's colour. Given a [color] it's a quieter outline in that colour.
+class Primary extends StatelessWidget {
+  const Primary(this.label, {super.key, this.icon, this.onTap, this.h = 60, this.fs = 18, this.color});
+  final String label;
+  final IconData? icon;
+  final VoidCallback? onTap;
+  final double h, fs;
+  final Color? color;
+  @override
+  Widget build(BuildContext context) {
+    final fg = color ?? ink, back = color == null ? Toned.of(context).bright : Colors.transparent;
+    return Opacity(
+      opacity: onTap == null ? 0.45 : 1,
+      child: OutlinedButton(
+        onPressed: onTap,
+        style: OutlinedButton.styleFrom(
+          minimumSize: Size(double.infinity, h),
+          backgroundColor: back,
+          disabledBackgroundColor: back,
+          foregroundColor: fg,
+          disabledForegroundColor: fg,
+          side: color == null ? BorderSide.none : BorderSide(color: fg.withValues(alpha: .6), width: 2),
+          shape: const StadiumBorder(),
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          textStyle: ts(fs, w: w7),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (icon != null) ...[Icon(icon, size: fs + 3), const SizedBox(width: 10)],
+            Flexible(child: Text(label, overflow: TextOverflow.ellipsis)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// One of a few options; the chosen one is filled.
+class Pill extends StatelessWidget {
+  const Pill(
+    this.label, {
+    super.key,
+    required this.on,
+    required this.onTap,
+    this.h = 44,
+    this.px = 16,
+    this.fs = 16,
+    this.r = 28,
+  });
+  final String label;
+  final bool on;
+  final VoidCallback onTap;
+  final double h, px, fs, r;
+  @override
+  Widget build(BuildContext context) {
+    final t = Toned.of(context);
+    return Semantics(
+      selected: on,
+      button: true,
+      child: Material(
+        color: on ? t.bright : Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(r),
+          side: BorderSide(color: on ? t.bright : t.big, width: 2),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(r),
+          onTap: onTap,
+          child: Container(
+            height: h,
+            padding: EdgeInsets.symmetric(horizontal: px),
+            // widthFactor 1: hug the label in a Wrap; under Expanded the tight width still centers it.
+            child: Center(
+              widthFactor: 1,
+              child: Text(
+                label,
+                style: ts(fs, w: w7, c: on ? ink : text),
+              ),
             ),
           ),
-      ],
-    ),
-  ),
-);
+        ),
+      ),
+    );
+  }
+}
 
-/// The small caps label over a group on the You page.
-Widget groupLabel(String title) => Padding(
-  padding: const EdgeInsets.only(top: 18, bottom: 8),
-  child: Text(
-    title.toUpperCase(),
-    style: ts(11, w: w5, c: n400, ls: 0.07),
-  ),
-);
-
-/// A row of equal options in one track, the chosen one outlined; the Breaks tab's view switch and its interval picker.
+/// A switch between a few views or choices in one track; the chosen one is filled.
 class Segmented extends StatelessWidget {
-  const Segmented(this.labels, {super.key, required this.selected, required this.onTap, this.dim = const {}});
+  const Segmented(this.labels, {super.key, required this.selected, required this.onTap});
   final List<String> labels;
   final int selected;
   final void Function(int i) onTap;
-
-  /// Indexes drawn in a muted color (a debug-only choice).
-  final Set<int> dim;
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(4),
-    decoration: BoxDecoration(
-      color: surface,
-      borderRadius: BorderRadius.circular(22),
-      border: Border.all(color: n800),
-    ),
+    padding: const EdgeInsets.all(5),
+    decoration: BoxDecoration(color: bar, borderRadius: BorderRadius.circular(28)),
     child: Row(
       children: [
         for (final (i, l) in labels.indexed)
@@ -253,17 +407,17 @@ class Segmented extends StatelessWidget {
               selected: selected == i,
               button: true,
               child: Material(
-                color: selected == i ? a900 : Colors.transparent,
-                shape: StadiumBorder(side: BorderSide(color: selected == i ? accent : Colors.transparent)),
+                color: selected == i ? Toned.of(context).bright : Colors.transparent,
+                shape: const StadiumBorder(),
                 child: InkWell(
                   customBorder: const StadiumBorder(),
                   onTap: () => onTap(i),
                   child: SizedBox(
-                    height: 34,
+                    height: 46,
                     child: Center(
                       child: Text(
                         l,
-                        style: ts(13, w: w5, c: selected == i ? a200 : (dim.contains(i) ? n600 : n400)),
+                        style: ts(16, w: w7, c: selected == i ? ink : text),
                       ),
                     ),
                   ),
@@ -272,6 +426,69 @@ class Segmented extends StatelessWidget {
             ),
           ),
       ],
+    ),
+  );
+}
+
+class Toggle extends StatelessWidget {
+  const Toggle(this.on, {super.key});
+  final bool on;
+  @override
+  Widget build(BuildContext context) {
+    final t = Toned.of(context);
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 150),
+      width: 56,
+      height: 34,
+      padding: const EdgeInsets.all(3),
+      alignment: on ? Alignment.centerRight : Alignment.centerLeft,
+      decoration: BoxDecoration(
+        color: on ? t.bright : Colors.transparent,
+        borderRadius: BorderRadius.circular(17),
+        border: Border.all(color: on ? t.bright : n600, width: 2),
+      ),
+      child: Container(
+        width: 24,
+        height: 24,
+        decoration: BoxDecoration(color: on ? ink : n600, shape: BoxShape.circle),
+      ),
+    );
+  }
+}
+
+class Bar extends StatelessWidget {
+  const Bar(this.pct, {super.key, this.h = 8});
+  final double pct, h;
+  @override
+  Widget build(BuildContext context) {
+    final t = Toned.of(context);
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(h / 2),
+      child: LinearProgressIndicator(
+        value: pct,
+        minHeight: h,
+        color: t.bright,
+        backgroundColor: t.fill,
+        borderRadius: BorderRadius.circular(h / 2),
+      ),
+    );
+  }
+}
+
+/// A quiet card, for groups on the screens that aren't blocks.
+class Card2 extends StatelessWidget {
+  const Card2({super.key, required this.child, this.pad = const EdgeInsets.all(16), this.onTap});
+  final Widget child;
+  final EdgeInsets pad;
+  final VoidCallback? onTap;
+  @override
+  Widget build(BuildContext context) => Material(
+    color: n900,
+    borderRadius: BorderRadius.circular(20),
+    clipBehavior: Clip.antiAlias,
+    child: InkWell(
+      onTap: onTap,
+      child: Padding(padding: pad, child: child),
     ),
   );
 }

@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 
 import '../core/module.dart';
 import '../core/ph.dart';
+import '../core/theme.dart';
 import 'screens.dart';
 import 'store.dart';
 import 'tabs.dart';
@@ -12,15 +13,16 @@ final Module habitsModule = Module(
   tab: 'Habits',
   icon: Ph.listChecks,
   iconOn: PhFill.listChecks,
+  tone: lilac,
   store: store,
   init: store.init,
   sync: store.sync,
   // Not const: a const page is the same instance every time, so Flutter would skip rebuilding it on store changes.
   // ignore: prefer_const_constructors
   page: (_) => Home(),
-  today: (context) => [for (final w in habitsToday(context, () => showModule(habitsModule))) (TodayRank.main, w)],
-  stats: (context) => [PassRate(onTap: () => openStats(context))],
-  settings: habitSettings,
+  today: (context) => [for (final b in habitsToday(context)) (TodayRank.main, b)],
+  stats: (context) => [passRate(onTap: () => openStats(context))],
+  settings: ('Habit settings', (_) => const HabitSettings()),
   backup: BackupHooks(
     key: 'habits',
     save: store.toBackup,

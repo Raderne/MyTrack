@@ -2,7 +2,6 @@
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 
-import '../core/module.dart';
 import '../core/ph.dart';
 import '../core/system.dart';
 import '../core/theme.dart';
@@ -14,25 +13,15 @@ import 'store.dart';
 /// Shown while full-screen reminders are on but Android blocks them (Android 14+ asks per app); tapping opens the switch.
 List<Widget> _fullScreenBlocked() => desk.prefs['fullScreen'] == 1 && !fullScreenOk.value
     ? [
-        Card2(
+        const Card2(
           onTap: askFullScreen,
           child: Row(
             children: [
-              const Icon(Ph.alarm, size: 20, color: fail),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Allow full-screen reminders', style: ts(13.5, w: w5)),
-                    Text(
-                      'Android is showing them as a plain notification. Tap, then switch on MyTrack.',
-                      style: ts(11.5, c: n500),
-                    ),
-                  ],
-                ),
-              ),
-              const Icon(Ph.caretRight, size: 14, color: n500),
+              Icon(Ph.alarm, size: 24, color: fail),
+              SizedBox(width: 14),
+              Expanded(child: _BlockedText()),
+              SizedBox(width: 10),
+              Icon(Ph.caretRight, size: 16),
             ],
           ),
         ),
@@ -40,149 +29,203 @@ List<Widget> _fullScreenBlocked() => desk.prefs['fullScreen'] == 1 && !fullScree
       ]
     : [];
 
+class _BlockedText extends StatelessWidget {
+  const _BlockedText();
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text('Allow full-screen reminders', style: ts(17, w: w7)),
+      Text('Android shows them as a plain notification. Tap, then switch on MyTrack.', style: ts(15, c: n500, h: 1.3)),
+    ],
+  );
+}
+
 IconData areaIcon(Move m) => m.timed ? Ph.personSimpleTaiChi : (m.area == 'Core' ? Ph.barbell : Ph.personSimple);
 
-/// Which part of the Breaks tab is showing. Kept here so it survives rebuilds and Today's links can pick one.
+/// Which part of the Breaks tab is showing. Kept here so it survives rebuilds and links can pick one.
 final breaksView = ValueNotifier(0);
 
-/// The Breaks tab: a header with the pause button, a Today / Moves / Schedule switch, and that part's page.
+/// The Breaks tab: a Today / Moves / Schedule switch, and that part's page.
 class BreaksPage extends StatelessWidget {
   const BreaksPage({super.key});
   @override
   Widget build(BuildContext context) {
-    final paused = desk.paused, s = desk.sched, view = breaksView.value;
-    return page([
-      pageTitle(
-        'Every ${s.every} min · ${hm(s.start)}–${hm(s.end)}',
-        'Breaks',
-        trailing: SizedBox.square(
-          dimension: 40,
-          child: IconButton.outlined(
-            tooltip: paused ? 'Resume reminders' : 'Pause reminders until tomorrow',
-            onPressed: desk.togglePause,
-            style: IconButton.styleFrom(
-              side: BorderSide(color: paused ? accent : divider),
-              foregroundColor: paused ? a300 : text,
+    final paused = desk.paused, view = breaksView.value;
+    final (top, sheet) = switch (view) {
+      1 => (_movesHead(), _moves(context)),
+      2 => (_scheduleHead(), _schedule(context)),
+      _ => (_NextBreak(size: 132, inline: true), _today(context)),
+    };
+    return Toned(
+      orange,
+      child: BlockPage(
+        key: ValueKey(view), // each part starts at its own top
+        top: orange.field,
+        stretch: view != 1,
+        head: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            pageTitle(
+              'Breaks',
+              trailing: view == 1
+                  ? RoundButton(Ph.plus, 'Add a move', () => editMove(context, null))
+                  : RoundButton(
+                      paused ? PhFill.play : PhFill.pause,
+                      paused ? 'Resume reminders' : 'Pause reminders until tomorrow',
+                      desk.togglePause,
+                    ),
             ),
-            icon: Icon(paused ? Ph.play : Ph.pause, size: 18),
-          ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 2, 24, 28),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Segmented(const ['Today', 'Moves', 'Schedule'], selected: view, onTap: (i) => breaksView.value = i),
+                  const SizedBox(height: 18),
+                  top,
+                ],
+              ),
+            ),
+          ],
         ),
+        blocks: [sheet],
       ),
-      Segmented(const ['Today', 'Moves', 'Schedule'], selected: view, onTap: (i) => breaksView.value = i),
-      const SizedBox(height: 16),
-      ...switch (view) {
-        1 => _moves(context),
-        2 => _schedule(context),
-        _ => _today(context),
-      },
-    ]);
+    );
   }
 }
 
-Widget _tile(Widget value, String label) => Expanded(
-  child: Container(
-    padding: const EdgeInsets.all(12),
-    decoration: BoxDecoration(
-      color: surface,
-      borderRadius: BorderRadius.circular(14),
-      border: Border.all(color: n800),
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        value,
-        const SizedBox(height: 2),
-        Text(label, style: ts(11.5, c: n500)),
-      ],
-    ),
-  ),
-);
+String _count(int n, String one) => '$n $one${n == 1 ? '' : 's'}';
 
-/// The next break: countdown ring, its moves and Start. [ring] is the ring's size; Today's feed uses a smaller one.
-Widget nextBreak(BuildContext context, {double ring = 112}) {
-  final v = desk.today, next = v.next, paused = desk.paused;
-  final nextMoves = next == null
-      ? movesFor(desk.moves, DateTime.now(), v.slots.length, v.sched.perBreak)
-      : v.movesOf(next);
-  final big = ring >= 100;
-  return Container(
-    padding: EdgeInsets.symmetric(horizontal: 16, vertical: big ? 18 : 14),
-    decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(14),
-      border: Border.all(color: n800),
-      gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [a900, surface]),
-    ),
-    child: Row(
+/// The wait for the next break, what it holds, and Start. On the Breaks tab its time sits beside the number
+/// ([inline]); on Today it has a line of its own above.
+class _NextBreak extends StatelessWidget {
+  const _NextBreak({required this.size, this.inline = false});
+  final double size;
+  final bool inline;
+
+  @override
+  Widget build(BuildContext context) {
+    final v = desk.today, next = v.next;
+    final moves = next == null
+        ? movesFor(desk.moves, DateTime.now(), v.slots.length, v.sched.perBreak)
+        : v.movesOf(next);
+    final left = next == null ? 0 : ((next.at.millisecondsSinceEpoch - v.now) / minute).ceil();
+    final at = next == null || !inline ? '' : ',\nat ${clock(next.at)}';
+    final (big, unit) = desk.paused
+        ? ('Paused', 'until tomorrow')
+        : next == null
+        ? (v.slots.isEmpty ? ('Free', 'no breaks on days off') : ('Done', 'for today'))
+        : left <= 0
+        ? ('Now', 'time to move')
+        : left < 100
+        ? ('$left', 'min${inline ? ' ' : '\n'}to go$at')
+        : (hm(left), 'hours${inline ? ' ' : '\n'}to go$at');
+    final word = big.length > 3 && !big.contains(':');
+    final n = moves.length, mins = _count(breakMin(moves), 'minute');
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SizedBox.square(
-          dimension: ring,
-          child: Stack(
-            alignment: Alignment.center,
+        if (!inline) ...[
+          Row(
             children: [
-              SizedBox.expand(
-                child: CircularProgressIndicator(
-                  value: paused ? 0 : v.pct,
-                  strokeWidth: big ? 6 : 5,
-                  strokeCap: StrokeCap.round,
-                  color: accent,
-                  backgroundColor: n800,
-                ),
+              Expanded(
+                child: Text('Next break', style: ts(17, w: w7)),
               ),
-              Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    paused
-                        ? 'Paused'
-                        : next == null
-                        ? 'Done'
-                        : countdown(next.at.millisecondsSinceEpoch - v.now),
-                    style: ts(
-                      paused || next == null ? (big ? 18 : 14) : (big ? 24 : 17),
-                      w: w5,
-                      ls: -0.02,
-                    ).copyWith(fontFeatures: tabular),
-                  ),
-                  if (big)
-                    Text(
-                      paused
-                          ? 'until tomorrow'
-                          : next == null
-                          ? 'for today'
-                          : 'until break',
-                      style: ts(11, c: n400),
-                    ),
-                ],
+              if (next != null)
+                Text(
+                  clock(next.at),
+                  style: ts(17, w: w7).copyWith(fontFeatures: tabular),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+        ],
+        // A word is too wide to share its line with the rest.
+        if (word) ...[
+          Big(big, size: size * .7),
+          const SizedBox(height: 6),
+          Text(unit, style: ts(20, w: w7, h: 1.15)),
+        ] else
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Flexible(child: Big(big, size: size)),
+              const SizedBox(width: 10),
+              Padding(
+                padding: EdgeInsets.only(bottom: size * .1),
+                child: Text(unit, style: ts(inline ? 20 : 24, w: w8, ls: -0.01, h: 1.12)),
               ),
             ],
           ),
+        const SizedBox(height: 14),
+        Text(
+          moves.isEmpty
+              ? 'No moves are on. Turn one on in Moves.'
+              : n == 1
+              ? '${moves.first.name}, about $mins.'
+              : '$n moves, about $mins. ${inline ? 'No equipment.' : '${moves.first.name} first.'}',
+          style: ts(17, w: w5, h: 1.35),
         ),
-        SizedBox(width: big ? 18 : 16),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                next == null ? 'NO MORE BREAKS TODAY' : '${big ? 'UP NEXT' : 'NEXT BREAK'} · ${clock(next.at)}',
-                style: ts(11, c: n400, ls: 0.07),
-              ),
-              const SizedBox(height: 6),
-              Text(moveList(nextMoves), style: ts(big ? 16 : 15, w: w5)),
-              if (big) ...[
-                const SizedBox(height: 6),
-                Text('${aboutMin(nextMoves)} · no equipment', style: ts(12, c: n300, h: 1.4)),
-              ],
-              const SizedBox(height: 10),
-              Primary(
-                next == null ? 'Move anyway' : 'Start now',
-                icon: Ph.play,
-                h: 36,
-                fs: 13,
-                onTap: nextMoves.isEmpty
-                    ? null
-                    : () => startBreak(context, next?.at.millisecondsSinceEpoch ?? v.now, nextMoves),
-              ),
-            ],
+        const SizedBox(height: 16),
+        Primary(
+          next == null ? 'Move anyway' : 'Start now',
+          icon: PhFill.play,
+          onTap: moves.isEmpty ? null : () => startBreak(context, next?.at.millisecondsSinceEpoch ?? v.now, moves),
+        ),
+      ],
+    );
+  }
+}
+
+/// Desk Breaks' block on the Today feed: the next break and today's slots. [more] opens the Breaks tab.
+Block breaksToday(VoidCallback more) {
+  final v = desk.today, n = v.slots.length;
+  return Block(
+    tone: orange,
+    onTap: more,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const _NextBreak(size: 172),
+        if (n > 0) ...[
+          const SizedBox(height: 22),
+          // Two rows once a full day's breaks would be too narrow to read.
+          grid(n > 8 ? (n / 2).ceil() : n, [for (final s in v.slots) _SlotTile(s)]),
+        ],
+      ],
+    ),
+  );
+}
+
+class _SlotTile extends StatelessWidget {
+  const _SlotTile(this.s);
+  final Slot s;
+  @override
+  Widget build(BuildContext context) => Tooltip(
+    message: '${clock(s.at)}, ${s.state.name}',
+    child: Column(
+      children: [
+        Container(
+          height: 40,
+          decoration: BoxDecoration(
+            color: switch (s.state) {
+              SlotState.done => orange.mid,
+              SlotState.next => orange.bright,
+              SlotState.later => null,
+              _ => orange.fill,
+            },
+            borderRadius: BorderRadius.circular(12),
+            border: s.state == SlotState.later ? Border.all(color: orange.big, width: 2) : null,
+          ),
+          child: s.state == SlotState.done ? const Center(child: Icon(Ph.check, size: 20, color: ink)) : null,
+        ),
+        const SizedBox(height: 6),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            clock(s.at),
+            style: ts(13, w: s.state == SlotState.next ? w8 : w5).copyWith(fontFeatures: tabular),
           ),
         ),
       ],
@@ -190,73 +233,8 @@ Widget nextBreak(BuildContext context, {double ring = 112}) {
   );
 }
 
-/// Desk Breaks' pieces of the Today feed: the next break up top, today's breaks as a strip further down.
-/// [more] opens the Breaks tab.
-List<(TodayRank, Widget)> breaksToday(BuildContext context, VoidCallback more) {
-  final v = desk.today;
-  return [
-    (TodayRank.now, nextBreak(context, ring: 76)),
-    (
-      TodayRank.main,
-      sectionHead(
-        'Breaks today',
-        trailing: v.slots.isEmpty
-            ? 'Not a work day'
-            : '${v.taken} of ${v.slots.length} · ${(v.movingSecs / 60).round()} min moving',
-        onTap: more,
-      ),
-    ),
-    if (v.slots.isNotEmpty)
-      (
-        TodayRank.main,
-        Row(
-          children: [
-            for (final (k, s) in v.slots.indexed) ...[
-              if (k > 0) const SizedBox(width: 6),
-              Expanded(
-                child: Tooltip(
-                  message: '${clock(s.at)} · ${s.state.name}',
-                  child: Column(
-                    children: [
-                      Container(
-                        height: 28,
-                        decoration: BoxDecoration(
-                          color: switch (s.state) {
-                            SlotState.done => accent,
-                            SlotState.next => a900,
-                            _ => Colors.transparent,
-                          },
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(
-                            color: switch (s.state) {
-                              SlotState.done => accent,
-                              SlotState.skipped => fail,
-                              SlotState.next => a300,
-                              _ => n700,
-                            },
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      FittedBox(
-                        child: Text(
-                          clock(s.at),
-                          style: ts(10, c: n500).copyWith(fontFeatures: tabular),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
-  ];
-}
-
-/// Desk Breaks' stats on You: breaks per day this week, minutes moving and the streak.
-List<Widget> breaksStats(BuildContext context) {
+/// Desk Breaks' stats on You: breaks per day this week and minutes moving.
+Block breaksStats() {
   final t = DateTime.now();
   final week = [
     for (var i = 0; i < 7; i++)
@@ -269,350 +247,384 @@ List<Widget> breaksStats(BuildContext context) {
   ];
   final most = week.fold(1, (n, d) => d.length > n ? d.length : n), total = week.fold(0, (n, d) => n + d.length);
   final mins = (week.fold(0, (n, d) => n + d.fold(0, (m, b) => m + b.secs)) / 60).round();
-  Widget num(String n, String l, Color c) => Text.rich(
-    TextSpan(
+  return Block(
+    tone: orange,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        TextSpan(
-          text: n,
-          style: ts(16, w: w5, c: c),
-        ),
-        TextSpan(text: ' $l'),
-      ],
-    ),
-    style: ts(12, c: n400),
-  );
-  return [
-    Card2(
-      pad: const EdgeInsets.all(16),
-      child: Column(
-        children: [
-          SizedBox(
-            height: 96,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                for (var i = 0; i < 7; i++) ...[
-                  if (i > 0) const SizedBox(width: 8),
-                  Expanded(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        Container(
-                          height: week[i].isEmpty ? 4 : 70 * week[i].length / most,
-                          decoration: BoxDecoration(
-                            color: week[i].isEmpty ? n800 : accent,
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(weekdays[i][0], style: ts(10.5, c: n500)),
-                      ],
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          const SizedBox(height: 14),
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            spacing: 12,
-            runSpacing: 6,
-            children: [
-              num('$total', total == 1 ? 'break this week' : 'breaks this week', a300),
-              num('$mins', 'min moving', text),
-              num('${desk.today.streak}', 'day streak', text),
-            ],
-          ),
-        ],
-      ),
-    ),
-  ];
-}
-
-/// Desk Breaks' settings on You: how a reminder behaves. When reminders come is Schedule, in the Breaks tab.
-List<Widget> breaksSettings(BuildContext context) {
-  final p = desk.prefs;
-  Widget toggle(String key, String l, String sub) => Semantics(
-    toggled: p[key] == 1,
-    child: InkWell(
-      onTap: () => desk.setPref(key, p[key] == 1 ? 0 : 1),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        child: Row(
+        Text('Desk breaks', style: ts(17, w: w7)),
+        const SizedBox(height: 12),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
           children: [
             Expanded(
+              flex: 5,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(l, style: ts(13.5, w: w5)),
-                  Text(sub, style: ts(11.5, c: n500)),
+                  Big('$total'),
+                  const SizedBox(height: 10),
+                  Text('this week,\n$mins min moving', style: ts(17, w: w6, h: 1.25)),
                 ],
               ),
             ),
             const SizedBox(width: 12),
-            Toggle(p[key] == 1),
-          ],
-        ),
-      ),
-    ),
-  );
-  const rule = Divider(height: 1, color: Color(0x14E9E9ED));
-  return [
-    ..._fullScreenBlocked(),
-    Card2(
-      pad: const EdgeInsets.symmetric(horizontal: 14),
-      child: Column(
-        children: [
-          toggle('vibrate', 'Vibrate with reminder', 'Gentle buzz, no sound'),
-          rule,
-          toggle('repeat', 'Repeat if ignored', 'Nudge again after 5 min, once'),
-          rule,
-          toggle('fullScreen', 'Full-screen reminder', 'Shows over the lock screen, like an alarm'),
-          rule,
-          toggle('beeps', 'Countdown beeps', 'Last 3 seconds of a hold or get-ready, on media volume'),
-        ],
-      ),
-    ),
-  ];
-}
-
-List<Widget> _today(BuildContext context) {
-  final v = desk.today, s = v.sched;
-  final big = ts(22, w: w5).copyWith(fontFeatures: tabular);
-  return [
-    ..._fullScreenBlocked(),
-    nextBreak(context),
-    const SizedBox(height: 16),
-    Row(
-      children: [
-        _tile(
-          Text(v.slots.isEmpty ? '${v.taken}' : '${v.taken}/${v.slots.length}', style: big.copyWith(color: a300)),
-          'breaks taken',
-        ),
-        const SizedBox(width: 10),
-        _tile(Text('${(v.movingSecs / 60).round()} min', style: big), 'moving today'),
-        const SizedBox(width: 10),
-        _tile(
-          Row(
-            children: [
-              const Icon(PhFill.flame, size: 14, color: accent),
-              const SizedBox(width: 4),
-              Text('${v.streak}', style: big),
-            ],
-          ),
-          'day streak',
-        ),
-      ],
-    ),
-    const SizedBox(height: 16),
-    Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text('Schedule', style: ts(12, w: w5)),
-        const SizedBox(width: 12),
-        Flexible(
-          child: Text(
-            'every ${s.every} min · ${hm(s.start)}–${hm(s.end)}',
-            style: ts(11.5, c: n500),
-            overflow: TextOverflow.ellipsis,
-          ),
-        ),
-      ],
-    ),
-    const SizedBox(height: 10),
-    if (v.slots.isEmpty)
-      Text('No breaks today — it isn\'t one of your work days.', style: ts(13, c: n500))
-    else
-      Card2(
-        pad: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-        child: Column(
-          children: [
-            for (final (k, slot) in v.slots.indexed) ...[
-              if (k > 0) const Divider(height: 1, color: Color(0x14E9E9ED)),
-              _slotRow(context, v, slot),
-            ],
-          ],
-        ),
-      ),
-  ];
-}
-
-Widget _slotRow(BuildContext context, DayView v, Slot slot) {
-  final st = slot.state;
-  final (dotBg, dotEdge, label, stateC, state) = switch (st) {
-    SlotState.done => (accent, accent, n400, n500, 'Done'),
-    SlotState.skipped => (Colors.transparent, fail, n400, fail, 'Skipped'),
-    SlotState.missed => (Colors.transparent, n700, n500, n500, 'Missed'),
-    SlotState.next => (
-      a900,
-      accent,
-      text,
-      a300,
-      slot.at.millisecondsSinceEpoch <= v.now
-          ? 'Now'
-          : 'In ${((slot.at.millisecondsSinceEpoch - v.now) / minute).ceil()} min',
-    ),
-    SlotState.later => (Colors.transparent, n700, n300, n500, ''),
-  };
-  return InkWell(
-    onTap: st == SlotState.done ? null : () => startBreak(context, slot.at.millisecondsSinceEpoch, v.movesOf(slot)),
-    child: Padding(
-      padding: const EdgeInsets.symmetric(vertical: 10),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 44,
-            child: Text(
-              clock(slot.at),
-              style: ts(13, c: n400).copyWith(fontFeatures: tabular),
-            ),
-          ),
-          Container(
-            width: 22,
-            height: 22,
-            decoration: BoxDecoration(
-              color: dotBg,
-              shape: BoxShape.circle,
-              border: Border.all(color: dotEdge),
-            ),
-            child: st == SlotState.done ? const Icon(Ph.check, size: 12, color: bg) : null,
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              v.movesOf(slot).map((m) => m.name).join(' · '),
-              style: ts(13.5, c: label),
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-          const SizedBox(width: 8),
-          Text(state, style: ts(11.5, c: stateC)),
-        ],
-      ),
-    ),
-  );
-}
-
-List<Widget> _moves(BuildContext context) {
-  final on = desk.moves.where((m) => m.on).length;
-  return [
-    Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      margin: const EdgeInsets.only(bottom: 14),
-      decoration: BoxDecoration(color: a900, borderRadius: BorderRadius.circular(14)),
-      child: Text(
-        '$on in rotation · ${_perText(desk.sched.perBreak).toLowerCase()} per break, always in this order. '
-        'Drag ⋮⋮ to reorder, tap a move to change it.',
-        style: ts(12, c: a200, h: 1.5),
-      ),
-    ),
-    ReorderableListView(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      buildDefaultDragHandles: false,
-      onReorderItem: desk.reorder,
-      proxyDecorator: (child, _, _) => Material(color: Colors.transparent, child: child),
-      children: [
-        for (final (i, m) in desk.moves.indexed)
-          Padding(
-            key: ValueKey(m.id),
-            padding: const EdgeInsets.only(bottom: 10),
-            child: Card2(
-              pad: const EdgeInsets.fromLTRB(6, 12, 4, 12),
-              onTap: () => editMove(context, m),
+            Expanded(
+              flex: 7,
               child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                spacing: 6,
                 children: [
-                  SizedBox(
-                    width: 22,
-                    child: Text(
-                      '${i + 1}',
-                      textAlign: TextAlign.center,
-                      style: ts(12, w: w5, c: m.on ? a300 : n600).copyWith(fontFeatures: tabular),
+                  for (var i = 0; i < 7; i++)
+                    Expanded(
+                      child: Semantics(
+                        label: '${weekdays[i]}, ${_count(week[i].length, 'break')}',
+                        excludeSemantics: true,
+                        child: Column(
+                          children: [
+                            Container(
+                              height: week[i].isEmpty ? 8 : 24 + 56 * week[i].length / most,
+                              decoration: BoxDecoration(
+                                color: week[i].isEmpty ? orange.fill : orange.bright,
+                                borderRadius: BorderRadius.circular(week[i].isEmpty ? 4 : 10),
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(weekdays[i][0], style: ts(14, w: w6)),
+                          ],
+                        ),
+                      ),
                     ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ],
+    ),
+  );
+}
+
+/// Desk Breaks' settings, opened from You: how a reminder behaves. When reminders come is Schedule, in the Breaks
+/// tab, which [onSchedule] opens.
+class BreakSettings extends StatelessWidget {
+  const BreakSettings({super.key, required this.onSchedule});
+  final VoidCallback onSchedule;
+  @override
+  Widget build(BuildContext context) => Toned(
+    orange,
+    child: Scaffold(
+      body: ListenableBuilder(
+        listenable: Listenable.merge([desk, fullScreenOk]),
+        builder: (context, _) => BlockPage(
+          top: orange.field,
+          head: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              topBar(context, Ph.caretLeft, 'Break reminders'),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 10, 24, 18),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('How a break gets your attention', style: ts(28, w: w8, ls: -0.02, h: 1.1)),
+                    InkWell(
+                      onTap: onSchedule,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        child: Text.rich(
+                          TextSpan(
+                            children: [
+                              const TextSpan(text: 'Times and work days are in '),
+                              TextSpan(
+                                text: 'Schedule',
+                                style: ts(17, w: w8).copyWith(decoration: TextDecoration.underline),
+                              ),
+                              const TextSpan(text: '.'),
+                            ],
+                          ),
+                          style: ts(17, w: w5, h: 1.35),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          blocks: [
+            Block.sheet(
+              tone: orange,
+              pad: const EdgeInsets.fromLTRB(24, 14, 24, 24),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: breaksSettings()),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+List<Widget> breaksSettings() {
+  const toggles = [
+    ('vibrate', 'Vibrate', 'A gentle buzz, no sound'),
+    ('repeat', 'Repeat if ignored', 'Once more, after 5 min'),
+    ('fullScreen', 'Full-screen reminder', 'Shows over the lock screen, like an alarm'),
+    ('beeps', 'Countdown beeps', 'Last 3 seconds of a hold or get-ready'),
+  ];
+  return [
+    if (_fullScreenBlocked() case final b when b.isNotEmpty) ...[const SizedBox(height: 10), ...b],
+    lined([
+      for (final (key, label, sub) in toggles)
+        ToggleRow(label, sub, on: desk.prefs[key] == 1, onTap: () => desk.setPref(key, desk.prefs[key] == 1 ? 0 : 1)),
+    ]),
+  ];
+}
+
+Block _today(BuildContext context) {
+  final v = desk.today, n = v.slots.length;
+  Widget stat(String value, String label) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(value, style: ts(28, w: w9, ls: -0.03, h: 1.1)),
+      Text(label, style: ts(15, w: w5)),
+    ],
+  );
+  final coming = [
+    for (final s in v.slots)
+      if (s.state case SlotState.next || SlotState.later) s,
+  ];
+  final past = [
+    for (final s in v.slots)
+      if (!coming.contains(s)) s,
+  ];
+  return Block.sheet(
+    tone: orange,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ..._fullScreenBlocked(),
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          spacing: 16,
+          runSpacing: 12,
+          children: [
+            stat(n == 0 ? '${v.taken}' : '${v.taken} of $n', 'breaks taken'),
+            stat('${(v.movingSecs / 60).round()} min', 'moving today'),
+            stat(_count(v.streak, 'day'), 'streak'),
+          ],
+        ),
+        if (n == 0) ...[
+          const SizedBox(height: 18),
+          Text("No breaks today, it isn't one of your work days.", style: ts(17, c: n300, h: 1.4)),
+        ],
+        if (coming.isNotEmpty) ...[
+          sectionHead('Still to come'),
+          grid(2, gap: 8, [
+            for (final s in coming)
+              _SlotButton(v, s, s == coming.first ? 'Next' : (s == coming.last ? 'Last' : ''), wide: true),
+          ]),
+        ],
+        if (past.isNotEmpty) ...[
+          sectionHead('Earlier'),
+          grid(5, [
+            for (final s in past)
+              _SlotButton(v, s, switch (s.state) {
+                SlotState.done => 'Done',
+                SlotState.skipped => 'Skipped',
+                _ => 'Missed',
+              }),
+          ]),
+        ],
+      ],
+    ),
+  );
+}
+
+/// One of today's breaks; tapping starts it, unless it's done.
+class _SlotButton extends StatelessWidget {
+  const _SlotButton(this.v, this.s, this.label, {this.wide = false});
+  final DayView v;
+  final Slot s;
+  final String label;
+  final bool wide;
+  @override
+  Widget build(BuildContext context) {
+    final next = s.state == SlotState.next, done = s.state == SlotState.done;
+    final c = next || done ? ink : text;
+    final time = Text(
+      clock(s.at),
+      style: ts(17, w: w8, c: c).copyWith(fontFeatures: tabular),
+    );
+    final r = BorderRadius.circular(wide ? 22 : 16);
+    return Material(
+      color: next
+          ? orange.bright
+          : done
+          ? orange.mid
+          : wide
+          ? Colors.transparent
+          : orange.dim,
+      shape: RoundedRectangleBorder(
+        borderRadius: r,
+        side: wide && !next ? BorderSide(color: orange.big, width: 2) : BorderSide.none,
+      ),
+      child: InkWell(
+        borderRadius: r,
+        onTap: done ? null : () => startBreak(context, s.at.millisecondsSinceEpoch, v.movesOf(s)),
+        child: Padding(
+          padding: wide
+              ? const EdgeInsets.symmetric(horizontal: 16, vertical: 12)
+              : const EdgeInsets.symmetric(horizontal: 4, vertical: 9),
+          child: wide
+              ? Row(
+                  children: [
+                    Expanded(
+                      child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: time),
+                    ),
+                    Text(
+                      label,
+                      style: ts(16, w: w7, c: c),
+                    ),
+                  ],
+                )
+              : FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Column(
+                    children: [
+                      time,
+                      Text(
+                        label,
+                        style: ts(13, w: w6, c: c),
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 4),
-                  Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(color: m.on ? a900 : n900, borderRadius: BorderRadius.circular(12)),
-                    child: Icon(areaIcon(m), size: 20, color: m.on ? a300 : n500),
+                ),
+        ),
+      ),
+    );
+  }
+}
+
+Widget _movesHead() {
+  final on = desk.moves.where((m) => m.on).length, per = desk.sched.perBreak;
+  return Text(
+    '${on == 0
+        ? 'No moves are on.'
+        : per == 0 || per >= on
+        ? 'Every break runs all $on, in this order.'
+        : 'Each break takes the next $per of $on, in this order.'}\nDrag to reorder, tap to edit.',
+    style: ts(17, w: w6, h: 1.35),
+  );
+}
+
+Block _moves(BuildContext context) => Block.sheet(
+  tone: orange,
+  pad: const EdgeInsets.fromLTRB(0, 14, 0, 16),
+  child: ReorderableListView(
+    shrinkWrap: true,
+    physics: const NeverScrollableScrollPhysics(),
+    padding: EdgeInsets.zero,
+    buildDefaultDragHandles: false,
+    onReorderItem: desk.reorder,
+    proxyDecorator: (child, _, _) => Material(
+      color: n900,
+      child: Toned(orange, child: child),
+    ),
+    children: [
+      for (final (i, m) in desk.moves.indexed)
+        InkWell(
+          key: ValueKey(m.id),
+          onTap: () => editMove(context, m),
+          child: Container(
+            margin: const EdgeInsets.symmetric(horizontal: 24),
+            constraints: const BoxConstraints(minHeight: 66),
+            decoration: i == 0
+                ? null
+                : const BoxDecoration(
+                    border: Border(top: BorderSide(color: n800, width: 2)),
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 44,
+                  child: Text(
+                    '${i + 1}',
+                    style: ts(26, w: w9, c: m.on ? text : n600),
+                  ),
+                ),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 10),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
                           m.name,
-                          style: ts(14, w: w5, c: m.on ? text : n400),
+                          style: ts(17, w: w7, c: m.on ? text : n500),
                         ),
-                        const SizedBox(height: 1),
-                        Text('${m.area} · ${m.amountText}', style: ts(11.5, c: n500)),
+                        Text(m.amountText, style: ts(15, c: n500)),
                       ],
                     ),
                   ),
-                  Semantics(
-                    label: 'In rotation',
-                    toggled: m.on,
-                    child: GestureDetector(
-                      onTap: () => desk.saveMove(m.copy(on: !m.on)),
-                      child: Padding(padding: const EdgeInsets.all(6), child: Toggle(m.on)),
-                    ),
+                ),
+                Semantics(
+                  label: 'In rotation',
+                  toggled: m.on,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => desk.saveMove(m.copy(on: !m.on)),
+                    child: Padding(padding: const EdgeInsets.all(8), child: Toggle(m.on)),
                   ),
-                  ReorderableDragStartListener(
-                    index: i,
-                    child: const Padding(
-                      padding: EdgeInsets.all(8),
-                      child: Icon(Icons.drag_indicator, size: 20, color: n500, semanticLabel: 'Drag to reorder'),
-                    ),
+                ),
+                ReorderableDragStartListener(
+                  index: i,
+                  child: const Padding(
+                    padding: EdgeInsets.fromLTRB(10, 16, 0, 16),
+                    child: Icon(Icons.drag_indicator, size: 24, color: n400, semanticLabel: 'Drag to reorder'),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
-      ],
-    ),
-    Material(
-      color: Colors.transparent,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: const BorderSide(color: n700),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () => editMove(context, null),
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: n700),
-                ),
-                child: const Icon(Ph.plus, size: 18, color: n400),
-              ),
-              const SizedBox(width: 12),
-              Text(
-                'Add a move',
-                style: ts(14, w: w5, c: n400),
-              ),
-            ],
-          ),
         ),
-      ),
-    ),
-  ];
-}
+    ],
+  ),
+);
 
 Future<void> _range(BuildContext context, String a, String b, String help) async {
   TimeOfDay t(int m) => TimeOfDay(hour: m ~/ 60, minute: m % 60);
-  final from = await showTimePicker(context: context, initialTime: t(desk.prefs[a]!), helpText: '$help starts');
+  Widget toned(BuildContext c, Widget? child) => Theme(
+    data: Theme.of(c).copyWith(
+      colorScheme: Theme.of(c).colorScheme.copyWith(
+        primary: orange.bright,
+        primaryContainer: orange.fill,
+        onPrimaryContainer: text,
+        tertiaryContainer: orange.fill,
+        onTertiaryContainer: text,
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: orange.bright,
+          textStyle: ts(16, w: w7),
+        ),
+      ),
+    ),
+    child: child!,
+  );
+  final from = await showTimePicker(
+    context: context,
+    builder: toned,
+    initialTime: t(desk.prefs[a]!),
+    helpText: '$help starts',
+  );
   if (from == null || !context.mounted) return;
-  final to = await showTimePicker(context: context, initialTime: t(desk.prefs[b]!), helpText: '$help ends');
+  final to = await showTimePicker(
+    context: context,
+    builder: toned,
+    initialTime: t(desk.prefs[b]!),
+    helpText: '$help ends',
+  );
   if (to == null) return;
   final f = from.hour * 60 + from.minute, e = to.hour * 60 + to.minute;
   if (e <= f) return;
@@ -624,33 +636,36 @@ Future<void> _range(BuildContext context, String a, String b, String help) async
 void _choose(BuildContext context, String title, String key, List<int> values, String Function(int) label) =>
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: surface,
-      builder: (c) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(title, style: ts(16, w: w5)),
-              const SizedBox(height: 14),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final n in values)
-                    Pill(
-                      label(n),
-                      on: desk.prefs[key] == n,
-                      px: 18,
-                      onTap: () {
-                        desk.setPref(key, n);
-                        Navigator.pop(c);
-                      },
-                    ),
-                ],
-              ),
-            ],
+      builder: (c) => Toned(
+        orange,
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(title, style: ts(22, w: w8, ls: -0.02)),
+                const SizedBox(height: 18),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 10,
+                  children: [
+                    for (final n in values)
+                      Pill(
+                        label(n),
+                        on: desk.prefs[key] == n,
+                        h: 52,
+                        px: 22,
+                        onTap: () {
+                          desk.setPref(key, n);
+                          Navigator.pop(c);
+                        },
+                      ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -664,116 +679,73 @@ String _perText(int n) => n == 0 ? 'All' : '$n';
 /// The reminder intervals offered, in minutes; 2 only in debug builds, to test reminders without waiting.
 const _every = [if (kDebugMode) 2, 30, 45, 50, 60, 90];
 
-List<Widget> _schedule(BuildContext context) {
-  final s = desk.sched;
-  final per = movesFor(desk.moves, DateTime.now(), 0, s.perBreak);
-  Widget label(String t) => Padding(
-    padding: const EdgeInsets.only(top: 16, bottom: 8),
-    child: Text(t, style: ts(12, w: w5)),
-  );
-  Widget row(String l, String sub, String value, VoidCallback onTap) => InkWell(
-    onTap: onTap,
-    child: Padding(
-      padding: const EdgeInsets.symmetric(vertical: 13),
-      child: Row(
+Widget _scheduleHead() {
+  final s = desk.sched, n = perDay(s);
+  return Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(l, style: ts(13.5, w: w5)),
-                Text(sub, style: ts(11.5, c: n500)),
-              ],
-            ),
-          ),
-          Text(
-            value,
-            style: ts(13.5, c: a300).copyWith(fontFeatures: tabular),
-          ),
-          const SizedBox(width: 8),
-          const Icon(Ph.caretRight, size: 14, color: n500),
-        ],
-      ),
-    ),
-  );
-  const rule = Divider(height: 1, color: Color(0x14E9E9ED));
-  return [
-    Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(color: a900, borderRadius: BorderRadius.circular(14)),
-      child: Text(schedSummary(s), style: ts(12, c: a200, h: 1.5)),
-    ),
-    label('Remind me every'),
-    Segmented(
-      [for (final m in _every) '$m'],
-      selected: _every.indexOf(s.every),
-      dim: {if (kDebugMode) 0},
-      onTap: (i) => desk.setPref('every', _every[i]),
-    ),
-    Padding(
-      padding: const EdgeInsets.fromLTRB(4, 6, 4, 0),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text('minutes', style: ts(11.5, c: n500)),
-          Text('${perDay(s)} break${perDay(s) == 1 ? '' : 's'} a day', style: ts(11.5, c: n500)),
-        ],
-      ),
-    ),
-    label('Work days'),
-    Row(
-      children: [
-        for (var i = 0; i < 7; i++) ...[
-          if (i > 0) const SizedBox(width: 6),
-          Expanded(
-            child: Semantics(
-              label: weekdays[i],
-              child: Pill(
-                weekdays[i][0],
-                on: s.days >> i & 1 == 1,
-                h: 40,
-                px: 0,
-                onTap: () => desk.setPref('days', s.days ^ (1 << i)),
-              ),
+          Flexible(child: Big('$n', size: 104)),
+          const SizedBox(width: 12),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Text(
+              'break${n == 1 ? '' : 's'} a day,\n${hm(s.start)} to ${hm(s.end)}',
+              style: ts(20, w: w7, h: 1.15),
             ),
           ),
         ],
-      ],
-    ),
-    const SizedBox(height: 16),
-    Card2(
-      pad: const EdgeInsets.symmetric(horizontal: 14),
-      child: Column(
-        children: [
-          row(
-            'Working hours',
-            'No reminders outside these',
-            '${hm(s.start)} – ${hm(s.end)}',
-            () => _range(context, 'start', 'end', 'Work'),
-          ),
-          rule,
-          row(
-            'Lunch pause',
-            'Quiet during this window',
-            '${hm(s.lunchStart)} – ${hm(s.lunchEnd)}',
-            () => _range(context, 'lunchStart', 'lunchEnd', 'Lunch'),
-          ),
-          rule,
-          row(
-            'Moves per break',
-            'Picked from your rotation',
-            '${_perText(s.perBreak)} · ${aboutMin(per).toLowerCase()}',
-            () => _choose(context, 'Moves per break', 'perBreak', [1, 2, 3, 4, 5, 0], _perText),
-          ),
-          rule,
-          row(
-            'Get ready between moves',
-            'A countdown to get into position',
-            _readyText(desk.prefs['getReady']!),
-            () => _choose(context, 'Get ready between moves', 'getReady', [0, 5, 10, 15, 20, 30], _readyText),
-          ),
-        ],
       ),
-    ),
-  ];
+      sectionHead('Minutes between breaks', top: 16),
+      grid(_every.length, [
+        for (final m in _every) Pill('$m', on: s.every == m, h: 52, px: 0, onTap: () => desk.setPref('every', m)),
+      ]),
+      sectionHead('Work days', top: 18),
+      grid(7, [
+        for (var i = 0; i < 7; i++)
+          Semantics(
+            label: weekdays[i],
+            child: Pill(
+              weekdays[i][0],
+              on: s.days >> i & 1 == 1,
+              px: 0,
+              r: 14,
+              onTap: () => desk.setPref('days', s.days ^ (1 << i)),
+            ),
+          ),
+      ]),
+    ],
+  );
+}
+
+Block _schedule(BuildContext context) {
+  final s = desk.sched, per = movesFor(desk.moves, DateTime.now(), 0, s.perBreak);
+  return Block.sheet(
+    tone: orange,
+    pad: const EdgeInsets.fromLTRB(24, 10, 24, 16),
+    child: lined([
+      LinkRow(
+        'Working hours',
+        value: '${hm(s.start)} to ${hm(s.end)}',
+        onTap: () => _range(context, 'start', 'end', 'Work'),
+      ),
+      LinkRow(
+        'Lunch, no breaks',
+        value: '${hm(s.lunchStart)} to ${hm(s.lunchEnd)}',
+        onTap: () => _range(context, 'lunchStart', 'lunchEnd', 'Lunch'),
+      ),
+      LinkRow(
+        'Moves per break',
+        value: '${_perText(s.perBreak)}, ${aboutMin(per).toLowerCase()}',
+        onTap: () => _choose(context, 'Moves per break', 'perBreak', [1, 2, 3, 4, 5, 0], _perText),
+      ),
+      LinkRow(
+        'Get ready time',
+        value: _readyText(desk.prefs['getReady']!),
+        onTap: () => _choose(context, 'Get ready between moves', 'getReady', [0, 5, 10, 15, 20, 30], _readyText),
+      ),
+    ]),
+  );
 }

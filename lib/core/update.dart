@@ -86,7 +86,7 @@ Future<Release?> checkForUpdate() async {
         ? "You're on the latest version"
         : 'Version ${latest!.version} is available — tap to update';
   } catch (_) {
-    updateStatus.value = "Couldn't reach GitHub — tap to retry";
+    updateStatus.value = "Couldn't reach GitHub. Tap to retry";
   }
   return latest;
 }
@@ -155,7 +155,6 @@ Future<void> showUpdate(BuildContext context) {
         }
 
         return AlertDialog(
-          backgroundColor: surface,
           title: Text('MyTrack ${latest!.version}'),
           content: downloading
               ? Column(
@@ -164,16 +163,16 @@ Future<void> showUpdate(BuildContext context) {
                   children: [
                     Text(
                       progress == null ? 'Downloading…' : 'Downloading… ${(progress! * 100).round()}%',
-                      style: ts(13, c: n300),
+                      style: ts(16, c: n300),
                     ),
                     const SizedBox(height: 12),
-                    Bar(progress ?? 0, h: 6),
+                    Bar(progress ?? 0, h: 12),
                   ],
                 )
               : SingleChildScrollView(
                   child: Text(
                     error ?? (latest!.notes.isEmpty ? 'A new version is available.' : latest!.notes),
-                    style: ts(13, c: error == null ? n300 : fail, h: 1.5),
+                    style: ts(16, c: error == null ? n300 : fail, h: 1.5),
                   ),
                 ),
           actions: [

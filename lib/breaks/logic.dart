@@ -1,8 +1,6 @@
 // Desk Breaks rules: when breaks fall, which moves each one gets, and today's tallies. No Flutter imports.
 import 'dart:math';
 
-import '../core/format.dart';
-
 export '../core/format.dart' show dayLabel, weekdays;
 
 const minute = 60000, day = 24 * 60 * minute;
@@ -227,23 +225,6 @@ int breakMin(List<Move> ms) => max(1, (ms.fold(0, (n, m) => n + m.secs + 15) / 6
 
 /// "About 3 min"
 String aboutMin(List<Move> ms) => 'About ${breakMin(ms)} min';
-
-/// "8 breaks a day — every 50 min from 9:00 to 17:30, Monday to Friday, none during lunch."
-String schedSummary(Sched s) {
-  final n = perDay(s);
-  final on = [for (var i = 0; i < 7; i++) s.days >> i & 1 == 1];
-  final run = on.indexOf(true), last = on.lastIndexOf(true);
-  final days = run < 0
-      ? 'no days picked'
-      : on.sublist(run, last + 1).every((v) => v) && last > run
-      ? '${weekdays[run]} to ${weekdays[last]}'
-      : [
-          for (var i = 0; i < 7; i++)
-            if (on[i]) weekdays[i].substring(0, 3),
-        ].join(', ');
-  final lunch = s.lunchStart < s.lunchEnd ? ', none during lunch' : '';
-  return '$n break${n == 1 ? '' : 's'} a day — every ${s.every} min from ${hm(s.start)} to ${hm(s.end)}, $days$lunch.';
-}
 
 /// Breaks on a work day.
 int perDay(Sched s) => Sched(

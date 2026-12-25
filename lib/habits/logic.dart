@@ -52,7 +52,7 @@ class HabitView {
   final int el;
 
   /// 'best' or 'last' — for copy that names the bar.
-  String get barName => best ? 'best' : 'last';
+  String get barName => best ? 'best' : 'last gap';
 
   /// For each interval, the bar it had to beat (null for the first).
   List<int?> get bars {
@@ -91,10 +91,10 @@ class HabitView {
   int? get bestInterval => ints.isEmpty ? null : ints.reduce(max);
 
   String get statusText => target == null
-      ? 'First interval — this sets the bar'
+      ? 'First gap, this sets the bar'
       : beat
-      ? 'Beaten by ${fmt(el - target!)} — keep going'
-      : "${fmt(target! - el)} left or it's a fail";
+      ? '${fmt(el - target!)} past your $barName'
+      : '${fmt(target! - el)} to ${best ? 'a new best' : 'beat your last'}';
 
   String get targetText => target == null ? '—' : '${best ? 'Best' : 'Last'} ${fmt(target!)}';
 }

@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import '../core/module.dart';
 import '../core/ph.dart';
 import '../core/system.dart';
+import '../core/theme.dart';
 import 'logic.dart';
 import 'screens.dart';
 import 'store.dart';
@@ -14,17 +15,23 @@ final Module breaksModule = Module(
   tab: 'Breaks',
   icon: Ph.personSimple,
   iconOn: PhFill.personSimple,
+  tone: orange,
   store: Listenable.merge([desk, breaksView, fullScreenOk]),
   init: desk.init,
   sync: desk.sync,
   // ignore: prefer_const_constructors
   page: (_) => BreaksPage(),
-  today: (context) => breaksToday(context, () {
-    breaksView.value = 0;
-    showModule(breaksModule);
-  }),
-  stats: breaksStats,
-  settings: breaksSettings,
+  today: (_) => [(TodayRank.now, breaksToday(() => _show(0)))],
+  stats: (_) => [breaksStats()],
+  settings: (
+    'Break reminders',
+    (context) => BreakSettings(
+      onSchedule: () {
+        Navigator.pop(context);
+        _show(2);
+      },
+    ),
+  ),
   backup: BackupHooks(
     key: 'breaks',
     save: desk.toBackup,
@@ -51,3 +58,9 @@ final Module breaksModule = Module(
     return true;
   },
 );
+
+/// Opens the Breaks tab on [view]: 0 Today, 1 Moves, 2 Schedule.
+void _show(int view) {
+  breaksView.value = view;
+  showModule(breaksModule);
+}
