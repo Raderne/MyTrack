@@ -10,6 +10,7 @@ import '../core/widgets.dart';
 import 'icons.dart';
 import 'logic.dart';
 import 'store.dart';
+import 'wick.dart';
 
 void openDetail(BuildContext context, int id) => Navigator.push(context, MaterialPageRoute(builder: (_) => Detail(id)));
 
@@ -101,7 +102,7 @@ Future<void> deleteHabit(BuildContext context, Habit h) async {
   await store.deleteHabit(h.id);
 }
 
-/// The last 6 finished gaps and the running one, each with its length and the day it ended. Bright: it beat its bar.
+/// The last 6 finished gaps and the running one with its flame, each with its length and the day it ended. Bright: it beat its bar.
 class _Bars extends StatelessWidget {
   const _Bars(this.v);
   final HabitView v;
@@ -109,14 +110,14 @@ class _Bars extends StatelessWidget {
   Widget build(BuildContext context) {
     final ints = v.ints, bars = v.bars, start = max(0, ints.length - 6);
     final top = [v.el, ...ints.sublist(start), 1].reduce(max);
-    Widget cell(String len, int ms, String day, Color c) => Expanded(
+    Widget cell(String len, int ms, String day, Color c, {Widget? on}) => Expanded(
       child: Column(
         children: [
           FittedBox(
             fit: BoxFit.scaleDown,
             child: Text(len, style: ts(13, w: w6)),
           ),
-          const SizedBox(height: 6),
+          if (on == null) const SizedBox(height: 6) else on,
           Container(
             height: max(8, 128 * ms / top),
             decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(10)),
@@ -142,7 +143,7 @@ class _Bars extends StatelessWidget {
             i == start || end(i).month != end(i - 1).month ? shortDate(end(i)) : '${end(i).day}',
             bars[i] == null || ints[i] > bars[i]! ? lilac.bright : lilac.mid,
           ),
-        cell(fmt(v.el), v.el, 'Now', text),
+        cell(fmt(v.el), v.el, 'Now', text, on: Drawn.flame()),
       ],
     );
   }
@@ -218,7 +219,7 @@ Future<void> logSlip(BuildContext context, int id) async {
                         : v.beat
                         ? 'Longer than your ${v.barName}, ${fmt(t)}. This one counts.'
                         : '${fmt(t - v.el)} short of your ${v.barName}.${v.streak == 0 ? '' : ' Logging now ends your streak of ${v.streak}.'}',
-                    style: ts(17, w: w6, h: 1.35, c: v.passing ? lilac.bright : fail),
+                    style: ts(17, w: w6, h: 1.35, c: v.passing ? lilac.bright : text),
                   ),
                   const SizedBox(height: 18),
                   Text('What set it off? (optional)', style: ts(17, w: w7)),
@@ -278,62 +279,73 @@ class Result extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ok = v.passing, t = v.target;
+    final t = v.target, beat = v.beat;
     final body = t == null
-        ? 'That sets the bar. Your next gap must be longer.'
-        : ok
+        ? 'That sets the bar. The ember is still lit, and your next gap has started.'
+        : beat
         ? '${fmt(v.el - t)} longer than your ${v.barName}. That makes ${v.streak} in a row.'
         : '${fmt(t - v.el)} short of your ${v.barName}. '
               '${v.streak == 0 ? '' : 'Your streak of ${v.streak} is over. '}'
-              'Your next gap must be longer than ${fmt(v.best ? t : v.el)}.';
+              'The ember is still lit, and your next gap has started.';
+    // The figures shrink on a short screen, so the words and the button keep their room.
+    final z = ((MediaQuery.sizeOf(context).height - 340) / 504).clamp(.6, 1.0);
+    final ground = MediaQuery.paddingOf(context).top + 280 * z;
     return Scaffold(
-      backgroundColor: ok ? lilac.field : _missed,
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 32, 24, 20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: SingleChildScrollView(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Container(
-                        width: 84,
-                        height: 84,
-                        decoration: BoxDecoration(shape: BoxShape.circle, color: ok ? lilac.bright : fail),
-                        child: Icon(ok ? Ph.trendUp : Ph.x, size: 40, color: ink),
+      body: Stack(
+        children: [
+          Positioned(
+            left: 0,
+            right: 0,
+            top: 0,
+            // Dark clock and battery on the bright room.
+            child: AnnotatedRegion(
+              value: SystemUiOverlayStyle(statusBarIconBrightness: beat ? Brightness.dark : Brightness.light),
+              child: beat ? Drawn.beat(ground, z) : Drawn.short(ground, z),
+            ),
+          ),
+          Positioned.fill(
+            top: ground + 18,
+            child: Material(
+              color: lilac.field,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(36)),
+              clipBehavior: Clip.antiAlias,
+              child: SafeArea(
+                top: false,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.fromLTRB(24, 32, 24, 16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              t == null ? 'Your first gap' : '${beat ? 'Longer' : 'Shorter'} than your ${v.barName}',
+                              style: ts(24, w: w8, ls: -0.02, h: 1.1),
+                            ),
+                            const SizedBox(height: 14),
+                            Big(fmt(v.el), size: 104),
+                            const SizedBox(height: 20),
+                            Text(body, style: ts(19, w: w5, h: 1.4)),
+                          ],
+                        ),
                       ),
-                      const SizedBox(height: 32),
-                      Text(
-                        t == null
-                            ? 'Your first gap'
-                            : ok
-                            ? 'Longer than your ${v.barName}'
-                            : 'Not long enough',
-                        style: ts(24, w: w8, ls: -0.02, h: 1.1),
-                      ),
-                      const SizedBox(height: 10),
-                      Big(fmt(v.el), size: 104),
-                      const SizedBox(height: 18),
-                      Text(body, style: ts(19, w: w5, h: 1.4)),
-                    ],
-                  ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
+                      child: Primary('Start the next gap', onTap: () => Navigator.pop(context)),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(height: 16),
-              Primary('Start the next gap', onTap: () => Navigator.pop(context)),
-            ],
+            ),
           ),
-        ),
+        ],
       ),
     );
   }
 }
-
-/// The field behind a gap that fell short.
-const _missed = Color(0xFF4E1A2B);
 
 // ——— add habit ———
 

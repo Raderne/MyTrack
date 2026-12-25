@@ -7,13 +7,14 @@ import 'theme.dart';
 // ——— blocks ———
 
 /// A full-width field of colour with a rounded top, stacked on the one before it by [BlockPage]. [pct] fills it from
-/// the left, so the block itself is the progress bar.
+/// the left, so the block itself is the progress bar; with [drawn] the child paints that fill.
 class Block extends StatelessWidget {
   const Block({
     super.key,
     this.tone = lilac,
     this.color,
     this.pct,
+    this.drawn = false,
     this.onTap,
     this.pad = const EdgeInsets.fromLTRB(24, 24, 24, 28),
     required this.child,
@@ -27,15 +28,23 @@ class Block extends StatelessWidget {
     required this.child,
   }) : color = surface,
        pct = null,
+       drawn = false,
        onTap = null;
 
   final Tone tone;
   final Color? color;
   final double? pct;
+  final bool drawn;
   final VoidCallback? onTap;
   final EdgeInsets pad;
   final Widget child;
   Color get back => color ?? tone.field;
+
+  /// What shows in the corners of the block below: the fill where it reaches that side.
+  Gradient get _under {
+    final l = (pct ?? 0) > .05 ? tone.fill : back, r = (pct ?? 0) >= 1 ? tone.fill : back;
+    return LinearGradient(colors: [l, l, r, r], stops: const [0, .5, .5, 1]);
+  }
 
   @override
   Widget build(BuildContext context) => Toned(
@@ -49,7 +58,7 @@ class Block extends StatelessWidget {
         child: Stack(
           fit: StackFit.passthrough,
           children: [
-            if (pct case final p?)
+            if (pct case final p? when !drawn)
               Positioned.fill(
                 child: FractionallySizedBox(
                   alignment: Alignment.centerLeft,
@@ -87,7 +96,12 @@ class BlockPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final inset = MediaQuery.paddingOf(context), end = blocks.isEmpty ? top : blocks.last.back;
-    Widget on(int i) => ColoredBox(color: i == 0 ? top : blocks[i - 1].back, child: blocks[i]);
+    Widget on(int i) => i == 0
+        ? ColoredBox(color: top, child: blocks[i])
+        : DecoratedBox(
+            decoration: BoxDecoration(gradient: blocks[i - 1]._under),
+            child: blocks[i],
+          );
     final last = blocks.length - 1;
     return ColoredBox(
       color: end,
@@ -153,15 +167,25 @@ Widget grid(int per, List<Widget> children, {double gap = 6}) => Column(
 
 // ——— pages ———
 
-/// The heading of a tab.
-Widget pageTitle(String title, {Widget? trailing}) => Padding(
+/// The heading of a tab, with [sub] as one line under it.
+Widget pageTitle(String title, {String? sub, Widget? trailing}) => Padding(
   padding: const EdgeInsets.fromLTRB(24, 12, 24, 14),
   child: ConstrainedBox(
     constraints: const BoxConstraints(minHeight: 48),
     child: Row(
       children: [
         Expanded(
-          child: Text(title, style: ts(30, w: w8, ls: -0.02, h: 1.1)),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: ts(30, w: w8, ls: -0.02, h: 1.1)),
+              if (sub != null)
+                Text(
+                  sub,
+                  style: ts(17, w: w6, c: n300, h: 1.3),
+                ),
+            ],
+          ),
         ),
         ?trailing,
       ],

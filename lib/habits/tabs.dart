@@ -1,6 +1,5 @@
-// The Bad Habits pages: the Habits list, its pieces of Today and You, the interval stats and Dr. Layla.
+// The Bad Habits pages: the Habits tab, its pieces of Today and You, and the interval stats.
 import 'dart:math';
-import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -13,134 +12,220 @@ import 'icons.dart';
 import 'logic.dart';
 import 'screens.dart';
 import 'store.dart';
-
-/// Dr. Layla, the pixel mascot. `assets/sprites/layla.png` holds one 64×48 animation per row, in [Mood] order.
-/// The sheet comes from the Dr. Stop Sprite artifact; frame counts and fps here must match it.
-enum Mood { idle, stop, wag, thumbs, cheer, okay }
-
-const _frames = [8, 8, 6, 6, 6, 8], _fps = [6, 7, 8, 6, 8, 6];
-
-class Doctor extends StatefulWidget {
-  const Doctor(this.mood, {super.key, this.scale = 2});
-  final Mood mood;
-  final double scale;
-  @override
-  State<Doctor> createState() => _DoctorState();
-}
-
-class _DoctorState extends State<Doctor> with SingleTickerProviderStateMixin {
-  static final _sheet = rootBundle
-      .load('assets/sprites/layla.png')
-      .then((d) => decodeImageFromList(d.buffer.asUint8List()));
-  ui.Image? _img;
-  int _ms = 0, _onceAt = -1; // _onceAt: when a tap started the STOP sign, -1 when not playing
-  late final _ticker = createTicker((d) => setState(() => _ms = d.inMilliseconds));
-
-  @override
-  void initState() {
-    super.initState();
-    _sheet.then((i) {
-      if (!mounted) return;
-      setState(() => _img = i);
-      if (store.ticking) _ticker.start();
-    });
-  }
-
-  @override
-  void dispose() {
-    _ticker.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final s = Size(64 * widget.scale, 48 * widget.scale);
-    if (_img == null) return SizedBox.fromSize(size: s);
-    var m = widget.mood.index, t = _ms;
-    if (_onceAt >= 0 && _ms - _onceAt < _frames[1] * 1000 ~/ _fps[1]) {
-      m = Mood.stop.index;
-      t = _ms - _onceAt;
-    }
-    final col = (t * _fps[m] ~/ 1000) % _frames[m];
-    return GestureDetector(
-      onTap: () => setState(() => _onceAt = _ms),
-      child: CustomPaint(size: s, painter: _Frame(_img!, m, col)),
-    );
-  }
-}
-
-class _Frame extends CustomPainter {
-  _Frame(this.img, this.row, this.col);
-  final ui.Image img;
-  final int row, col;
-  @override
-  void paint(Canvas c, Size s) => c.drawImageRect(
-    img,
-    Rect.fromLTWH(col * 64.0, row * 48.0, 64, 48),
-    Offset.zero & s,
-    Paint()..filterQuality = FilterQuality.none,
-  );
-  @override
-  bool shouldRepaint(_Frame o) => o.row != row || o.col != col || o.img != img;
-}
+import 'wick.dart';
 
 // ——— pages ———
 
-/// The Habits tab: a block per habit, and Dr. Layla on what comes next.
-class Home extends StatelessWidget {
+/// The Habits tab: a block per habit. The one nearest its bar gets the whole fight, Wick against the Murk; the others
+/// only show how far their light has come.
+class Home extends StatefulWidget {
   const Home({super.key});
   @override
+  State<Home> createState() => _HomeState();
+}
+
+class _HomeState extends State<Home> {
+  var _views = store.views;
+  (int id, Turn turn)? _play; // what just happened, until it has been shown
+
+  @override
+  void didUpdateWidget(Home old) {
+    super.didUpdateWidget(old);
+    final was = {for (final v in _views) v.habit.id: v}, shown = _featured?.habit.id;
+    _views = store.views;
+    if (_play != null && !_views.any((v) => v.habit.id == _play!.$1)) _play = null;
+    if (!store.ticking || MediaQuery.disableAnimationsOf(context)) return;
+    for (final v in _views) {
+      final id = v.habit.id, w = was[id];
+      if (w == null) continue;
+      if (v.ints.length > w.ints.length) {
+        _play = (id, Turn.slip(w.target == null ? 0 : w.pct));
+      } else if (v.beat && !w.beat && id == shown && v.target == w.target) {
+        _play = (id, const Turn.best());
+      }
+    }
+  }
+
+  /// Whose fight is on: the one something just happened to, or else the one nearest its bar.
+  HabitView? get _featured {
+    double near(HabitView v) => v.beat ? -2 : (v.target == null ? -1 : v.pct);
+    return _views.where((v) => v.habit.id == _play?.$1).firstOrNull ??
+        _views.fold<HabitView?>(null, (a, v) => a == null || near(v) > near(a) ? v : a);
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final views = store.views;
+    final shown = _featured, many = _views.length > 1;
+    final (title, sub) = _next(_views);
     return BlockPage(
-      head: pageTitle('Habits', trailing: RoundButton(Ph.plus, 'Add a habit', () => openAdd(context))),
+      head: pageTitle(
+        'Habits',
+        sub: many ? title : null,
+        trailing: RoundButton(Ph.plus, 'Add a habit', () => openAdd(context)),
+      ),
       blocks: [
-        for (final (i, v) in views.indexed) habitBlock(context, v, i, size: views.length > 1 ? 84 : 112, since: true),
-        Block.sheet(pad: const EdgeInsets.fromLTRB(24, 28, 0, 0), child: _Next(views)),
+        for (final (i, v) in _views.indexed)
+          v == shown
+              ? _fightBlock(
+                  context,
+                  v,
+                  i,
+                  small: _views.length > 2,
+                  turn: _play?.$2,
+                  onDone: () => mounted ? setState(() => _play = null) : null,
+                )
+              : habitBlock(context, v, i),
+        if (!many) ...[
+          if (shown == null) Block(pad: EdgeInsets.zero, child: Drawn.empty()),
+          Block.sheet(
+            pad: const EdgeInsets.fromLTRB(24, 28, 24, 28),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(title, style: ts(28, w: w8, ls: -0.02, h: 1.08)),
+                const SizedBox(height: 8),
+                Text(sub, style: ts(17, c: n300, h: 1.4)),
+              ],
+            ),
+          ),
+        ],
       ],
     );
   }
 }
 
-/// One habit's clock as a block that fills up on the way to the bar. [i] is its place in the stack.
-Block habitBlock(BuildContext context, HabitView v, int i, {double size = 78, bool since = false}) => Block(
-  color: i.isOdd ? lilac.alt : lilac.field,
-  pct: v.target == null ? null : v.pct, // a first gap has nothing to fill up to
-  onTap: () => openDetail(context, v.habit.id),
-  child: Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
+Color _field(int i) => i.isOdd ? lilac.alt : lilac.field;
+
+/// Tappable but see-through, so what's painted under it shows and the touch still ripples on top.
+Widget _tap(VoidCallback? onTap, Widget child) => Material(
+  type: MaterialType.transparency,
+  child: InkWell(onTap: onTap, child: child),
+);
+
+/// A block that Wick's light fills up to [pct]; null is still dark.
+Block _litBlock(
+  double? pct,
+  int seed, {
+  Color? color,
+  required EdgeInsets pad,
+  VoidCallback? onTap,
+  required Widget child,
+}) => Block(
+  color: color,
+  pct: pct,
+  drawn: true,
+  pad: EdgeInsets.zero,
+  child: Stack(
+    fit: StackFit.passthrough,
     children: [
-      Row(
-        children: [
-          Icon(iconOf(v.habit.icon), size: 24),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              v.habit.name,
-              style: ts(19, w: w7),
-              overflow: TextOverflow.ellipsis,
-            ),
+      Positioned.fill(
+        child: CustomPaint(
+          painter: LightPainter(
+            (w) => switch (pct) {
+              null => null,
+              >= 1 => w + 50,
+              final p => w * p,
+            },
+            seed: seed,
+            seg: 48,
           ),
-          const Icon(Ph.caretRight, size: 20),
-        ],
-      ),
-      SizedBox(height: since ? 20 : 12),
-      Big(fmt(v.el), size: size),
-      if (since) ...[const SizedBox(height: 10), Text('since ${_since(v)}', style: ts(17, w: w5))],
-      SizedBox(height: since ? 18 : 12),
-      SizedBox(
-        width: double.infinity,
-        child: Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          spacing: 12,
-          children: [
-            Text(v.statusText, style: ts(16, w: w7)),
-            if (v.target != null) Text(v.targetText, style: ts(16, w: w7)),
-          ],
         ),
       ),
+      _tap(onTap, Padding(padding: pad, child: child)),
     ],
   ),
+);
+
+/// A habit's clock with the fight under it. [small] leaves room for the blocks below.
+Block _fightBlock(BuildContext context, HabitView v, int i, {bool small = false, Turn? turn, VoidCallback? onDone}) {
+  Widget side(Widget child) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 24),
+    child: SizedBox(width: double.infinity, child: child),
+  );
+  return Block(
+    color: _field(i),
+    pct: v.target == null ? null : v.pct,
+    drawn: true,
+    pad: EdgeInsets.zero,
+    child: Fight(
+      v,
+      key: ValueKey(v.habit.id),
+      turn: turn,
+      onDone: onDone,
+      z: small ? .73 : 1,
+      ground: _field(i),
+      builder: (scene) => _tap(
+        () => openDetail(context, v.habit.id),
+        Padding(
+          padding: EdgeInsets.only(top: small ? 22 : 24, bottom: small ? 16 : 24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              side(_name(v)),
+              SizedBox(height: small ? 12 : 20),
+              side(Big(fmt(v.el), size: small ? 80 : 112)),
+              SizedBox(height: small ? 8 : 10),
+              side(Text('since ${_since(v)}', style: ts(17, w: w5))),
+              const SizedBox(height: 16),
+              scene,
+              const SizedBox(height: 14),
+              side(_status(v)),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// One habit's clock without the fight, here and on Today: its light, and who's in the dark beyond it. [i] is its place
+/// in the stack.
+Block habitBlock(BuildContext context, HabitView v, int i, {double size = 60}) => _litBlock(
+  v.target == null ? null : v.pct, // a first gap has nothing to fill up to
+  i,
+  color: _field(i),
+  pad: const EdgeInsets.fromLTRB(24, 20, 24, 14),
+  onTap: () => openDetail(context, v.habit.id),
+  child: Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      _name(v),
+      const SizedBox(height: 4),
+      Row(
+        spacing: 12,
+        children: [
+          Expanded(child: Big(fmt(v.el), size: size)),
+          Drawn.peek(past: v.beat),
+        ],
+      ),
+      const SizedBox(height: 2),
+      _status(v),
+    ],
+  ),
+);
+
+Widget _name(HabitView v) => Row(
+  children: [
+    Icon(iconOf(v.habit.icon), size: 24),
+    const SizedBox(width: 12),
+    Expanded(
+      child: Text(
+        v.habit.name,
+        style: ts(19, w: w7),
+        overflow: TextOverflow.ellipsis,
+      ),
+    ),
+    const Icon(Ph.caretRight, size: 20),
+  ],
+);
+
+Widget _status(HabitView v) => Wrap(
+  alignment: WrapAlignment.spaceBetween,
+  spacing: 12,
+  children: [
+    Text(v.statusText, style: ts(16, w: w7)),
+    if (v.target != null) Text(v.targetText, style: ts(16, w: w7)),
+  ],
 );
 
 /// "Tuesday, 7:43 AM", or "Nov 17, 7:43 AM" once that's more than a week back.
@@ -150,60 +235,29 @@ String _since(HabitView v) {
   return '${v.el < 7 * 24 * hour ? weekdays[d.weekday - 1] : shortDate(d)}, $time';
 }
 
-/// The foot of the Habits tab: what beats the bar next, said by Dr. Layla.
-class _Next extends StatelessWidget {
-  const _Next(this.views);
-  final List<HabitView> views;
-  @override
-  Widget build(BuildContext context) {
-    final n = views.where((v) => v.beat).length, bar = store.prefs['beatBest']! ? 'best' : 'last gap';
-    final (mood, title, sub) = switch (views) {
-      [] => (Mood.idle, 'Start your first clock', 'Tap + and add something you want to do less.'),
-      [final v] when v.target == null => (Mood.okay, 'Your clock is running', 'This first gap sets the bar to beat.'),
-      [final v] when v.beat => (Mood.cheer, 'You beat your $bar', 'That makes ${v.streak} in a row. Keep going.'),
-      [final v] => (
-        Mood.wag,
+/// What beats the bar next: a sheet under one habit, a line under the title for several.
+(String title, String sub) _next(List<HabitView> views) {
+  final n = views.where((v) => v.beat).length, bar = store.prefs['beatBest']! ? 'best' : 'last gap';
+  return switch (views) {
+    [] => ('Start your first clock', 'Tap + and add something you want to do less.'),
+    [final v] => switch (lookOf(v)) {
+      Look.first => ('Your clock is running', 'This first gap sets the bar to beat.'),
+      Look.past => ('You beat your $bar', 'That makes ${v.streak} in a row. Keep going.'),
+      Look.slipped => (
+        'One ember is enough',
+        'A new gap has started. Get past ${fmt(v.target!)} ${v.best ? 'for a new best' : 'to beat your last'}.',
+      ),
+      Look.way => (
         'Make every gap longer',
         v.streak == 0
             ? 'Get past ${fmt(v.target!)} and you start a new streak.'
             : 'Get past ${fmt(v.target!)} and you have ${v.streak + 1} in a row.',
       ),
-      _ when n == views.length => (Mood.cheer, 'All past your $bar', 'Every minute now makes it longer.'),
-      _ when n == 0 => (Mood.wag, 'Make every gap longer', 'None of your ${views.length} habits is past its $bar yet.'),
-      _ => (Mood.thumbs, '$n of ${views.length} past your $bar', 'The rest are still on the way.'),
-    };
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(right: 24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(title, style: ts(28, w: w8, ls: -0.02, h: 1.08)),
-              const SizedBox(height: 8),
-              Text(sub, style: ts(17, c: n300, h: 1.4)),
-            ],
-          ),
-        ),
-        // Only the lower part of the sprite's cell takes room; her STOP sign may reach up beside the text.
-        SizedBox(
-          height: 160,
-          child: OverflowBox(
-            alignment: Alignment.bottomRight,
-            minWidth: 0,
-            minHeight: 0,
-            maxWidth: 64 * 5,
-            maxHeight: 48 * 5,
-            // The cell is wider than she is; this brings her to the screen's edge.
-            child: Transform.translate(offset: const Offset(50, 0), child: Doctor(mood, scale: 5)),
-          ),
-        ),
-      ],
-    );
-  }
+    },
+    _ when n == views.length => ('All past your $bar', ''),
+    _ when n == 0 => ('Make every gap longer', ''),
+    _ => ('$n of ${views.length} past your $bar', ''),
+  };
 }
 
 /// Bad Habits' blocks on the Today feed: every clock.
@@ -241,8 +295,10 @@ String _tallyText(int pass, int all) => all == 0
 Block passRate({VoidCallback? onTap}) {
   final (pass, all) = _tally();
   final rate = pass / max(1, all);
-  return Block(
-    pct: rate,
+  return _litBlock(
+    pass == 0 ? null : rate,
+    2,
+    pad: const EdgeInsets.fromLTRB(24, 24, 24, 28),
     onTap: onTap,
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,

@@ -18,14 +18,6 @@ final modules = <Module>[habitsModule, breaksModule];
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  SystemChrome.setSystemUIOverlayStyle(
-    const SystemUiOverlayStyle(
-      statusBarColor: Colors.transparent,
-      statusBarIconBrightness: Brightness.light,
-      systemNavigationBarColor: bar,
-      systemNavigationBarIconBrightness: Brightness.light,
-    ),
-  );
   for (final w in [FontWeight.w400, w5, w6, w7, w8, w9]) {
     GoogleFonts.archivo(fontWeight: w); // starts loading it; ts() then finds it by name
   }
@@ -36,6 +28,16 @@ void main() {
       theme: appTheme,
       navigatorKey: nav,
       scaffoldMessengerKey: messenger,
+      // Around every page, so one that changes it (a slip's result) gives it back on closing.
+      builder: (_, child) => AnnotatedRegion(
+        value: const SystemUiOverlayStyle(
+          statusBarColor: Colors.transparent,
+          statusBarIconBrightness: Brightness.light,
+          systemNavigationBarColor: bar,
+          systemNavigationBarIconBrightness: Brightness.light,
+        ),
+        child: child!,
+      ),
       home: const Shell(),
     ),
   );

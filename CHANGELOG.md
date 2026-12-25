@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-25
+
+### Added
+
+- Meet Wick and the Murk on the Habits tab. Wick is a little lantern who pushes the dark back with a match, and the light ends exactly where your gap is on the way to your best. A slip blows his light out, except for one ember. Pass your best and you see what the Murk really is: a dust bunny.
+- Wick on the other screens too: his light and the Murk's eyes in the habits on Today, a flame on your running gap in a habit's page, his light on You, and a scene after you log a slip.
+
+### Changed
+
+- With several habits, the one nearest its best gets the whole scene and the others show how far their light has come.
+- After a short gap the app is kinder: no red screen, just one ember still lit and your next gap already started.
+- Home-screen widgets in the app's new look: the whole widget fills up toward your best, turns rose for the first hour after a slip and bright lilac once you're past your best. Bigger numbers and a bigger hand button, and widgets you already placed change by themselves.
+- The ring widget is now a clock, and "all habits" shows each habit as a block sized to fit.
+
+### Removed
+
+- Dr. Layla. Wick has taken over.
+
+### Fixed
+
+- With two widgets of the same kind, adding or changing one stopped the other from updating for up to half an hour.
+
 ## [1.4.0] - 2026-12-25
 
 ### Changed

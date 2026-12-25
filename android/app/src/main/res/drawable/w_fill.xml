@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- How far along the bar, over the widget's own colour. The clip cuts a full-size shape, so the left corners stay round. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:id="@android:id/progress"><clip><shape><corners android:radius="28dp"/><solid android:color="#4B3B8C"/></shape></clip></item>
+</layer-list>

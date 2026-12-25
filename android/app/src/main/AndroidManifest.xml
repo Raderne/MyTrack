@@ -47,7 +47,7 @@
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/update_paths" />
         </provider>
         <!-- Home-screen widgets (Widgets.kt) -->
-        <receiver android:name=".RingWidget" android:exported="true" android:label="MyTrack ring">
+        <receiver android:name=".RingWidget" android:exported="true" android:label="MyTrack clock">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_ring_info" />
         </receiver>

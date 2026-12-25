@@ -2,7 +2,7 @@ name: mytrack
 description: "Self-tracking modules in one app: Bad Habits and Desk Breaks."
 publish_to: 'none'
 
-version: 1.4.0+11
+version: 1.5.0+12
 
 environment:
   sdk: ^3.13.5
@@ -28,7 +28,7 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
-    - assets/sprites/layla.png
+    - assets/wick.json
   fonts:
     - family: Phosphor
       fonts:
