@@ -7,13 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-25
+
 ### Changed
 
-- A new look for the whole app: every part has its own colour (lilac for habits, orange for breaks), one big number to
-  read at a glance, larger text and more room.
+- A new look for the whole app: every part has its own colour (lilac for habits, orange for breaks), one big number to read at a glance, larger text and more room.
 - Today shows the next break and your habits as large blocks; a habit's block fills up on the way to your best.
 - Habit and reminder settings, and backup, open as pages of their own from You.
 - Friendlier words: "gaps" instead of intervals, and no more "pass" and "fail".
+- Desk Breaks: when a timed move is over, the next one starts by itself, and the last one finishes the break.
+- Desk Breaks: the get-ready countdown only comes between two timed moves, not before or after reps.
+
+### Fixed
+
+- A habit's page counted the moment its clock started as a slip, so it showed one too many.
 
 ## [1.3.0] - 2026-12-15
 

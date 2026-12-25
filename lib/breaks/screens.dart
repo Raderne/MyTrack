@@ -54,6 +54,7 @@ class _BreakRunState extends State<BreakRun> {
 
   /// While set, a get-ready countdown before move [i] starts at this time.
   DateTime? ready;
+  var finished = false; // the last timer and a tap on Finish break can come together
   late final Timer _t;
 
   @override
@@ -72,6 +73,8 @@ class _BreakRunState extends State<BreakRun> {
             moveStart = r;
             ready = null;
           });
+        } else {
+          _next(); // a hold that's over moves on by itself, and the last one finishes the break
         }
       } else if (left <= 3000 && (was + 999) ~/ 1000 != (left + 999) ~/ 1000) {
         if (desk.prefs['beeps'] == 1) beep(); // 3, 2, 1
@@ -100,7 +103,8 @@ class _BreakRunState extends State<BreakRun> {
   Future<void> _next() async {
     if (ready != null) return _go();
     if (i < widget.moves.length - 1) {
-      final g = desk.prefs['getReady']!;
+      // Only between two timed moves: with reps on either side you set your own pace.
+      final g = widget.moves[i].timed && widget.moves[i + 1].timed ? desk.prefs['getReady']! : 0;
       setState(() {
         i++;
         now = DateTime.now();
@@ -109,10 +113,12 @@ class _BreakRunState extends State<BreakRun> {
       });
       return;
     }
+    if (finished) return;
+    finished = true;
     final secs = DateTime.now().difference(started).inSeconds;
     final nav = Navigator.of(context), ctx = nav.context;
     await desk.logBreak(widget.at, done: true, secs: secs);
-    nav.pop();
+    if (mounted) nav.pop(); // unless it was closed while saving
     if (ctx.mounted) _toast(ctx, 'Break done — ${max(1, (secs / 60).round())} min moving. Back to it.');
   }
 

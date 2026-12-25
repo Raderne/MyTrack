@@ -102,11 +102,7 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.text('Done, next move'));
     await t.pump();
-    expect(find.text('Get ready, up next'), findsOneWidget); // 10 s to get into position by default
-    expect(find.text('10'), findsOneWidget);
-    await t.tap(find.text('Start now'));
-    await t.pump();
-    expect(find.text('Start now'), findsNothing);
+    expect(find.text('Get ready, up next'), findsNothing); // reps set their own pace
     await t.tap(find.text('Finish break'));
     await settle(t);
     expect(desk.log.single.at, at);
@@ -121,6 +117,76 @@ void main() {
     await settle(t);
     expect(desk.moves.last.name, 'Wall sit');
     expect(desk.moves.last.amountText, '45 s');
+  });
+
+  testWidgets('the next break fits at any time of day', (t) async {
+    t.view.physicalSize = const Size(360, 760);
+    t.view.devicePixelRatio = 1;
+    await t.runAsync(() => desk.init(path: '${Directory.systemTemp.createTempSync('breaks').path}/t.db', tick: false));
+    breaksView.value = 0;
+    for (final (at, big) in [
+      (DateTime(2026, 11, 27, 6), '3:50'), // hours to go
+      (DateTime(2026, 11, 27, 9, 20), '30'),
+      (DateTime(2026, 11, 27, 9, 55), 'Now'), // due
+      (DateTime(2026, 11, 27, 20), 'Done'),
+      (DateTime(2026, 11, 29, 12), 'Free'), // Sunday
+    ]) {
+      desk.now = at.millisecondsSinceEpoch;
+      for (final w in [
+        page([breaksToday(() {})]),
+        BreaksPage(key: UniqueKey()),
+      ]) {
+        await t.pumpWidget(MaterialApp(home: Scaffold(body: w)));
+        expect(t.takeException(), isNull, reason: '$at');
+        expect(find.text(big), findsOneWidget, reason: '$at');
+      }
+    }
+  });
+
+  testWidgets('a timed move starts the next one by itself, with get-ready only before another timed move', (t) async {
+    t.view.physicalSize = const Size(360, 760);
+    t.view.devicePixelRatio = 1;
+    await t.runAsync(() => desk.init(path: '${Directory.systemTemp.createTempSync('breaks').path}/t.db', tick: false));
+    const hold = Move(name: 'Plank', area: 'Core', timed: true, amount: 1);
+    const reps = Move(name: 'Squats', area: 'Legs', amount: 10);
+    // The countdown runs on the real clock, so let the 1 s hold really pass.
+    Future<void> holdOver() async {
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 1100)));
+      await t.pump(const Duration(milliseconds: 250));
+    }
+
+    final at = DateTime(2026, 11, 27, 9, 50).millisecondsSinceEpoch;
+    await t.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (c) =>
+              TextButton(onPressed: () => startBreak(c, at, const [hold, hold, reps, hold]), child: const Text('go')),
+        ),
+      ),
+    );
+    await t.tap(find.text('go'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 400));
+    await holdOver();
+    expect(find.text('Move 2 of 4'), findsOneWidget);
+    expect(find.text('Get ready, up next'), findsOneWidget); // timed to timed
+    await t.tap(find.text('Start now'));
+    await t.pump();
+    await holdOver();
+    expect(find.text('Move 3 of 4'), findsOneWidget);
+    expect(find.text('Get ready, up next'), findsNothing); // timed to reps
+    await t.tap(find.text('Done, next move'));
+    await t.pump();
+    expect(find.text('Move 4 of 4'), findsOneWidget);
+    expect(find.text('Get ready, up next'), findsNothing); // reps to timed
+    expect(desk.log, isEmpty);
+    await holdOver(); // the last hold finishes the break
+    await t.tap(find.text('Finish break'), warnIfMissed: false); // a tap at the same moment changes nothing
+    await settle(t);
+    expect(find.byType(BreakRun), findsNothing);
+    expect(find.text('go'), findsOneWidget); // back where it started, not a page further
+    expect(desk.log.single.at, at);
+    expect(desk.log.single.done, isTrue);
   });
 
   testWidgets("moves keep the order you drag them into, also after upgrading a v1 database", (t) async {

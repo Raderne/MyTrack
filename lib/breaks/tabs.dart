@@ -121,7 +121,7 @@ class _NextBreak extends StatelessWidget {
         : left < 100
         ? ('$left', 'min${inline ? ' ' : '\n'}to go$at')
         : (hm(left), 'hours${inline ? ' ' : '\n'}to go$at');
-    final word = big.length > 3 && !big.contains(':');
+    final word = !big.startsWith(RegExp(r'\d'));
     final n = moves.length, mins = _count(breakMin(moves), 'minute');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -744,7 +744,7 @@ Block _schedule(BuildContext context) {
       LinkRow(
         'Get ready time',
         value: _readyText(desk.prefs['getReady']!),
-        onTap: () => _choose(context, 'Get ready between moves', 'getReady', [0, 5, 10, 15, 20, 30], _readyText),
+        onTap: () => _choose(context, 'Get ready between timed moves', 'getReady', [0, 5, 10, 15, 20, 30], _readyText),
       ),
     ]),
   );
