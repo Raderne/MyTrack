@@ -1,4 +1,4 @@
-// The Bad Habits pages: the Habits list, its pieces of Today and You, the interval stats, the habit icons and Dr. Layla.
+// The Bad Habits pages: the Habits list, its pieces of Today and You, the interval stats and Dr. Layla.
 import 'dart:math';
 import 'dart:ui' as ui;
 
@@ -9,25 +9,10 @@ import '../core/format.dart';
 import '../core/ph.dart';
 import '../core/theme.dart';
 import '../core/widgets.dart';
+import 'icons.dart';
 import 'logic.dart';
 import 'screens.dart';
 import 'store.dart';
-
-final icons = <String, IconData>{
-  'ph-cigarette': Ph.cigarette,
-  'ph-device-mobile': Ph.deviceMobile,
-  'ph-cookie': Ph.cookie,
-  'ph-moon': Ph.moon,
-  'ph-wine': Ph.wine,
-  'ph-game-controller': Ph.gameController,
-  'ph-coffee': Ph.coffee,
-  'ph-hamburger': Ph.hamburger,
-  'ph-shopping-cart': Ph.shoppingCart,
-  'ph-television': Ph.television,
-  'ph-hand': Ph.hand,
-  'ph-lightning': Ph.lightning,
-};
-IconData iconOf(String key) => icons[key] ?? Ph.hand;
 
 /// Dr. Layla, the pixel mascot. `assets/sprites/layla.png` holds one 64×48 animation per row, in [Mood] order.
 /// The sheet comes from the Dr. Stop Sprite artifact; frame counts and fps here must match it.
@@ -305,7 +290,7 @@ class Stats extends StatelessWidget {
                   children: [
                     Big(all == 0 ? '—' : '${(pass / all * 100).round()}%', size: 104),
                     Text(_tallyText(pass, all), style: ts(17, w: w7)),
-                    Text('$week slip${week == 1 ? '' : 's'} in the last 7 days', style: ts(17, w: w5)),
+                    Text('${plural(week, 'slip')} in the last 7 days', style: ts(17, w: w5)),
                   ],
                 ),
               ),
@@ -471,22 +456,13 @@ List<Widget> habitSettings(BuildContext context) {
       fs: 16,
       color: fail,
       onTap: () async {
-        final ok = await showDialog<bool>(
-          context: context,
-          builder: (c) => AlertDialog(
-            title: const Text('Reset all gaps?'),
-            content: const Text('Every logged slip is deleted and all clocks restart now. This cannot be undone.'),
-            actions: [
-              TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
-              TextButton(
-                onPressed: () => Navigator.pop(c, true),
-                style: TextButton.styleFrom(foregroundColor: fail),
-                child: const Text('Reset'),
-              ),
-            ],
-          ),
+        final ok = await confirm(
+          context,
+          'Reset all gaps?',
+          'Every logged slip is deleted and all clocks restart now. This cannot be undone.',
+          'Reset',
         );
-        if (ok == true) await store.resetAll();
+        if (ok) await store.resetAll();
       },
     ),
   ];

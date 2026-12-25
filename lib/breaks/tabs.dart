@@ -41,8 +41,6 @@ class _BlockedText extends StatelessWidget {
   );
 }
 
-IconData areaIcon(Move m) => m.timed ? Ph.personSimpleTaiChi : (m.area == 'Core' ? Ph.barbell : Ph.personSimple);
-
 /// Which part of the Breaks tab is showing. Kept here so it survives rebuilds and links can pick one.
 final breaksView = ValueNotifier(0);
 
@@ -95,8 +93,6 @@ class BreaksPage extends StatelessWidget {
   }
 }
 
-String _count(int n, String one) => '$n $one${n == 1 ? '' : 's'}';
-
 /// The wait for the next break, what it holds, and Start. On the Breaks tab its time sits beside the number
 /// ([inline]); on Today it has a line of its own above.
 class _NextBreak extends StatelessWidget {
@@ -122,7 +118,7 @@ class _NextBreak extends StatelessWidget {
         ? ('$left', 'min${inline ? ' ' : '\n'}to go$at')
         : (hm(left), 'hours${inline ? ' ' : '\n'}to go$at');
     final word = !big.startsWith(RegExp(r'\d'));
-    final n = moves.length, mins = _count(breakMin(moves), 'minute');
+    final n = moves.length, mins = plural(breakMin(moves), 'minute');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -278,7 +274,7 @@ Block breaksStats() {
                   for (var i = 0; i < 7; i++)
                     Expanded(
                       child: Semantics(
-                        label: '${weekdays[i]}, ${_count(week[i].length, 'break')}',
+                        label: '${weekdays[i]}, ${plural(week[i].length, 'break')}',
                         excludeSemantics: true,
                         child: Column(
                           children: [
@@ -411,7 +407,7 @@ Block _today(BuildContext context) {
           children: [
             stat(n == 0 ? '${v.taken}' : '${v.taken} of $n', 'breaks taken'),
             stat('${(v.movingSecs / 60).round()} min', 'moving today'),
-            stat(_count(v.streak, 'day'), 'streak'),
+            stat(plural(v.streak, 'day'), 'streak'),
           ],
         ),
         if (n == 0) ...[

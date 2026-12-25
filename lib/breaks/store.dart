@@ -41,8 +41,6 @@ class Desk extends ChangeNotifier {
   /// Prefs about this moment, not the person's setup: never backed up, reset by a restore.
   static const _momentary = {'pausedUntil', 'snoozeAt', 'snoozeSlot'};
 
-  bool ticking = false;
-
   Future<void> init({String? path, bool tick = true}) async {
     _db = await openDatabase(
       path ?? p.join(await getDatabasesPath(), 'breaks.db'),
@@ -69,7 +67,6 @@ class Desk extends ChangeNotifier {
     );
     await _load();
     if (!tick) return;
-    ticking = true;
     Timer.periodic(const Duration(seconds: 1), (_) {
       now = DateTime.now().millisecondsSinceEpoch;
       notifyListeners();
@@ -135,7 +132,6 @@ class Desk extends ChangeNotifier {
   );
   DayView get today => DayView(sched, moves, log, now);
   bool get paused => prefs['pausedUntil']! > now;
-  Move? move(int id) => moves.where((m) => m.id == id).firstOrNull;
 
   /// The slot [at] (epoch ms) and its moves, if [at] is a break time on its day.
   (Slot, List<Move>)? slotAt(int at) {
@@ -155,7 +151,6 @@ class Desk extends ChangeNotifier {
   }
 
   /// Moves the move at index [from] so it ends up at index [to] (onReorderItem). Breaks follow this order.
-  /// Breaks follow this order.
   Future<void> reorder(int from, int to) async {
     final ms = [...moves];
     ms.insert(to, ms.removeAt(from));
@@ -220,7 +215,7 @@ class Desk extends ChangeNotifier {
 
   static String describeBackup(Map<String, Object?> s) {
     final ms = (s['moves'] as List).length, bs = (s['breaks'] as List).where((b) => (b as Map)['done'] == true).length;
-    return '$ms move${ms == 1 ? '' : 's'} · $bs break${bs == 1 ? '' : 's'}';
+    return '${plural(ms, 'move')} · ${plural(bs, 'break')}';
   }
 
   /// Replaces every move, logged break and setting with a section [checkBackup] passed.

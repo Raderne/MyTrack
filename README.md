@@ -1,7 +1,9 @@
 # MyTrack
 
-Bad-habit interval tracker: every gap between slips must be longer than the one before, or it's a fail.
-Flutter + SQLite (`sqflite`), Android only. Design source: `bad-habits-tracking-app/project/Bad Habits.dc.html`.
+Self-tracking modules in one app. Flutter + SQLite (`sqflite`), Android only.
+
+- **Bad Habits**: every gap between slips must be longer than your best (or the one before), or your streak starts over.
+- **Desk Breaks**: timed reminders to stand up and move, with guided exercises.
 
 ```bash
 flutter run
@@ -11,7 +13,7 @@ flutter test
 ## Releases (GitHub, not Google Play)
 
 The app checks `https://api.github.com/repos/Raderne/MyTrack/releases/latest` on launch and in
-Settings → About. When the tag is newer than the installed version it downloads the APK for the phone's CPU
+You → App updates. When the tag is newer than the installed version it downloads the APK for the phone's CPU
 (`mytrack-X.Y.Z-<abi>.apk`: arm64-v8a, armeabi-v7a or x86_64) and opens Android's installer.
 Releases are built and published by [`.github/workflows/release.yml`](.github/workflows/release.yml)
 when a `v*.*.*` tag is pushed.

@@ -7,7 +7,6 @@ void main() {
     expect(fmt(2 * hour + 5 * minute), '2h 05m');
     expect(fmt(50 * hour), '2d 2h');
     expect(fmt(-5), '0m 00s');
-    expect(clock(3 * hour + 7 * minute + 9000), '03:07:09');
   });
 
   test('interval rule: beat the last interval', () {

@@ -49,7 +49,7 @@ pages = {
   </div>
   <div style="flex:1"></div>
   <div style="height:6px;border-radius:3px;background:var(--color-neutral-800)"><div style="height:100%;border-radius:3px;background:var(--color-accent);width:44%"></div></div>
-  <div style="display:flex;justify-content:space-between;margin-top:7px;font-size:11.5px"><span style="color:{FAIL}">16h 47m left or it's a fail</span><span style="color:var(--color-neutral-500)">Best 1d 6h</span></div>
+  <div style="display:flex;justify-content:space-between;margin-top:7px;font-size:11.5px"><span style="color:{FAIL}">16h 47m to a new best</span><span style="color:var(--color-neutral-500)">Best 1d 6h</span></div>
 </div>'''),
 }
 
@@ -71,7 +71,7 @@ row_html = ''.join(f'''
   </div>''' for ic, name, t, pct, st, col in rows)
 pages['list'] = (320, 358, f'''
 <div class="w" style="width:320px;box-sizing:border-box;padding:18px 18px 12px">
-  <div style="display:flex;align-items:baseline;justify-content:space-between;margin-bottom:8px"><span style="font-size:15px;font-weight:500">Intervals</span><span style="font-size:12px;color:var(--color-accent-300)">2/4 beaten</span></div>
+  <div style="display:flex;align-items:baseline;justify-content:space-between;margin-bottom:8px"><span style="font-size:15px;font-weight:500">Habits</span><span style="font-size:12px;color:var(--color-accent-300)">2/4 beaten</span></div>
   {row_html}
 </div>''')
 

@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:home_widget/home_widget.dart';
+import 'package:timezone/timezone.dart' as tz;
 
 final notes = FlutterLocalNotificationsPlugin();
 AndroidFlutterLocalNotificationsPlugin? get android =>
@@ -42,10 +43,9 @@ Future<void> initSystem(void Function(Uri) onOpen) async {
   systemReady = true;
 }
 
-/// A notification a module wants scheduled: its id, what the plugin reports back for it (so an unchanged one can be
-/// left alone; put anything else that matters, like the fire time, in the payload's #fragment), and the call that
-/// schedules it.
-typedef Planned = ({int id, String title, String body, String payload, Future<void> Function() schedule});
+/// A notification a module wants scheduled at [when] (epoch ms). [link] is the `mytrack://…` it opens; [tag] names
+/// whatever else in [details] can change, since the plugin only reports back title, body and payload.
+typedef Planned = ({int id, int when, String title, String body, String link, String tag, NotificationDetails details});
 
 /// Makes [range] hold exactly [want]: schedules what's new or changed (same id replaces), cancels scheduled or shown
 /// notifications that aren't wanted any more, and leaves identical ones alone. flutter_local_notifications rewrites
@@ -63,16 +63,28 @@ Future<void> syncRange((int, int) range, List<Planned> want) async {
       if (a.id case final id? when mine(id)) id,
   };
   final wanted = {for (final w in want) w.id};
-  for (final id in {...pending.keys, ...shown}.difference(wanted)) {
+  // Shown but no longer pending: an earlier firing, out of date even if its id is wanted again.
+  for (final id in {...pending.keys, ...shown}.difference(wanted).union(shown.difference(pending.keys.toSet()))) {
     await notes.cancel(id: id);
   }
+  final exact = await android?.canScheduleExactNotifications() ?? false;
   final armed = await _armed([for (final w in want) w.id]);
   for (final w in want) {
     final p = pending[w.id];
-    if (armed.contains(w.id) && p != null && p.title == w.title && p.body == w.body && p.payload == w.payload) {
+    // The #fragment is what an unchanged reminder is recognised by; links ignore it.
+    final payload = '${w.link}#${w.when}.${w.tag}${exact ? 1 : 0}';
+    if (armed.contains(w.id) && p != null && p.title == w.title && p.body == w.body && p.payload == payload) {
       continue;
     }
-    await w.schedule();
+    await notes.zonedSchedule(
+      id: w.id,
+      scheduledDate: tz.TZDateTime.fromMillisecondsSinceEpoch(tz.UTC, w.when),
+      notificationDetails: w.details,
+      androidScheduleMode: exact ? AndroidScheduleMode.exactAllowWhileIdle : AndroidScheduleMode.inexactAllowWhileIdle,
+      title: w.title,
+      body: w.body,
+      payload: payload,
+    );
   }
 }
 
@@ -85,18 +97,6 @@ Future<Set<int>> _armed(List<int> ids) async =>
     ((await _alarms.invokeMethod<List<Object?>>('armed', ids).catchError((Object _) => null)) ?? ids)
         .whereType<int>()
         .toSet();
-
-/// Cancels every scheduled and shown notification whose id is in [range].
-Future<void> cancelRange((int, int) range) async {
-  final (lo, hi) = range;
-  final ids = {
-    for (final p in await notes.pendingNotificationRequests()) p.id,
-    for (final a in await notes.getActiveNotifications()) ?a.id,
-  };
-  for (final id in ids) {
-    if (id >= lo && id < hi) await notes.cancel(id: id);
-  }
-}
 
 const _lock = MethodChannel('mytrack/lock');
 

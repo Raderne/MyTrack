@@ -1,7 +1,9 @@
 // Desk Breaks rules: when breaks fall, which moves each one gets, and today's tallies. No Flutter imports.
 import 'dart:math';
 
-export '../core/format.dart' show dayLabel, weekdays;
+import '../core/format.dart';
+
+export '../core/format.dart' show dayLabel, plural, weekdays;
 
 const minute = 60000, day = 24 * 60 * minute;
 
@@ -121,12 +123,6 @@ List<Move> movesFor(List<Move> moves, DateTime d, int i, int count) {
   return [for (final k in picks) pool[k]]; // always in the user's order, even when the turn wraps around
 }
 
-/// [ms] in the order of [moves] (the user's order).
-List<Move> inOrder(List<Move> moves, Iterable<Move> ms) {
-  final ids = {for (final m in ms) m.id};
-  return moves.where((m) => ids.contains(m.id)).toList();
-}
-
 /// A break that happened: [at] is its slot time (or when it started, for an unscheduled one).
 class Taken {
   const Taken(this.at, {required this.done, this.secs = 0});
@@ -177,14 +173,6 @@ class DayView {
   Slot? get next => slots.where((s) => s.state == SlotState.next).firstOrNull;
   List<Move> movesOf(Slot s) => movesFor(moves, s.at, s.i, sched.perBreak);
 
-  /// Fraction of the wait to [next] that has gone by, for the ring.
-  double get pct {
-    final n = next;
-    if (n == null) return 0;
-    final left = n.at.millisecondsSinceEpoch - now;
-    return (1 - left / (sched.every * minute)).clamp(0, 1).toDouble();
-  }
-
   /// Work days in a row with at least one break done; today counts once it has one.
   int _streak(DateTime t) {
     final days = {for (final b in log.where((b) => b.done)) dayNo(DateTime.fromMillisecondsSinceEpoch(b.at))};
@@ -202,16 +190,14 @@ class DayView {
   }
 }
 
-String _p(int n) => n.toString().padLeft(2, '0');
-
 /// "9:05" from minutes after midnight.
-String hm(int m) => '${m ~/ 60}:${_p(m % 60)}';
+String hm(int m) => '${m ~/ 60}:${pad2(m % 60)}';
 String clock(DateTime d) => hm(d.hour * 60 + d.minute);
 
 /// "18:42" or "1:05:00" for a countdown.
 String countdown(int ms) {
   final s = max(0, ms) ~/ 1000, h = s ~/ 3600;
-  return h > 0 ? '$h:${_p(s ~/ 60 % 60)}:${_p(s % 60)}' : '${s ~/ 60}:${_p(s % 60)}';
+  return h > 0 ? '$h:${pad2(s ~/ 60 % 60)}:${pad2(s % 60)}' : '${s ~/ 60}:${pad2(s % 60)}';
 }
 
 /// "Push-ups, horse stance, sit-ups"

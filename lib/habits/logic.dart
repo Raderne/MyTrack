@@ -1,33 +1,22 @@
 // Pure interval rules — no Flutter imports, so it's testable with plain `dart test`.
 import 'dart:math';
 
-const hour = 3600000, minute = 60000;
+import '../core/format.dart';
 
-String _p(int n) => n.toString().padLeft(2, '0');
+const hour = 3600000, minute = 60000;
 
 String fmt(int ms) {
   ms = max(0, ms);
   final m = ms ~/ minute, h = m ~/ 60, d = h ~/ 24;
   if (d > 0) return '${d}d ${h % 24}h';
-  if (h > 0) return '${h}h ${_p(m % 60)}m';
-  return '${m}m ${_p(ms ~/ 1000 % 60)}s';
+  if (h > 0) return '${h}h ${pad2(m % 60)}m';
+  return '${m}m ${pad2(ms ~/ 1000 % 60)}s';
 }
-
-String clock(int ms) {
-  final s = max(0, ms) ~/ 1000;
-  return '${_p(s ~/ 3600)}:${_p(s ~/ 60 % 60)}:${_p(s % 60)}';
-}
-
-const _days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
-/// "Wednesday, Oct 8"
-String todayLabel(DateTime d) => '${_days[d.weekday - 1]}, ${_months[d.month - 1]} ${d.day}';
 
 /// "Wed 3:42 PM"
 String shortStamp(DateTime d) {
   final h12 = d.hour % 12 == 0 ? 12 : d.hour % 12;
-  return '${_days[d.weekday - 1].substring(0, 3)} $h12:${_p(d.minute)} ${d.hour < 12 ? 'AM' : 'PM'}';
+  return '${weekdays[d.weekday - 1].substring(0, 3)} $h12:${pad2(d.minute)} ${d.hour < 12 ? 'AM' : 'PM'}';
 }
 
 class Habit {

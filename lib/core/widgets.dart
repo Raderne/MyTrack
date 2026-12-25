@@ -492,3 +492,67 @@ class Card2 extends StatelessWidget {
     ),
   );
 }
+
+/// A text box; its border takes the module's colour while you type.
+class Input extends StatelessWidget {
+  const Input(
+    this.c,
+    this.hint, {
+    super.key,
+    this.fill = surface,
+    this.autofocus = false,
+    this.minLines,
+    this.maxLines = 1,
+    this.onChanged,
+  });
+  final TextEditingController c;
+  final String hint;
+  final Color fill;
+  final bool autofocus;
+  final int? minLines, maxLines;
+  final ValueChanged<String>? onChanged;
+  @override
+  Widget build(BuildContext context) {
+    OutlineInputBorder edge(Color c) => OutlineInputBorder(
+      borderRadius: BorderRadius.circular(18),
+      borderSide: BorderSide(color: c, width: 2),
+    );
+    return TextField(
+      controller: c,
+      autofocus: autofocus,
+      minLines: minLines,
+      maxLines: maxLines,
+      onChanged: onChanged,
+      textCapitalization: TextCapitalization.sentences,
+      style: ts(17, c: text, h: maxLines == 1 ? null : 1.45),
+      decoration: InputDecoration(
+        hintText: hint,
+        hintStyle: ts(17, c: n500),
+        filled: true,
+        fillColor: fill,
+        contentPadding: const EdgeInsets.all(16),
+        enabledBorder: edge(n800),
+        focusedBorder: edge(Toned.of(context).bright),
+      ),
+    );
+  }
+}
+
+/// Asks before something that can't be undone; true only when [action] was tapped.
+Future<bool> confirm(BuildContext context, String title, String body, String action) async =>
+    await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text(title),
+        content: Text(body),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
+          TextButton(
+            onPressed: () => Navigator.pop(c, true),
+            style: TextButton.styleFrom(foregroundColor: fail),
+            child: Text(action),
+          ),
+        ],
+      ),
+    ) ??
+    false;

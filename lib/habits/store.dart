@@ -5,6 +5,7 @@ import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
 import '../core/backup.dart';
+import '../core/format.dart';
 import 'logic.dart';
 import 'system.dart';
 
@@ -68,7 +69,12 @@ class Store extends ChangeNotifier {
     sync();
   }
 
-  void sync() => syncSystem(habits, prefs).catchError((Object e) => debugPrint('sync failed: $e'));
+  Future<void> _syncing = Future.value();
+
+  /// One at a time, so a slow resync never interleaves with the next.
+  void sync() => _syncing = _syncing
+      .then((_) => syncSystem(habits, prefs))
+      .catchError((Object e) => debugPrint('sync failed: $e'));
 
   List<HabitView> get views => [for (final h in habits) HabitView(h, now, best: prefs['beatBest']!)];
   HabitView? view(int id) => views.where((v) => v.habit.id == id).firstOrNull;
@@ -165,7 +171,7 @@ class Store extends ChangeNotifier {
   static String describeBackup(Map<String, Object?> s) {
     final hs = s['habits'] as List;
     final slips = hs.fold(0, (n, h) => n + ((h as Map)['slips'] as List).length - 1);
-    return '${hs.length} habit${hs.length == 1 ? '' : 's'} · $slips slip${slips == 1 ? '' : 's'}';
+    return '${plural(hs.length, 'habit')} · ${plural(slips, 'slip')}';
   }
 
   /// Replaces every habit, slip and pref with a section [checkBackup] passed.

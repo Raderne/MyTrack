@@ -552,7 +552,7 @@ class _RestorePageState extends State<RestorePage> {
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              'Saved ${shortDate(t)}, ${t.year} · ${t.hour}:${'${t.minute}'.padLeft(2, '0')}'
+                              'Saved ${shortDate(t)}, ${t.year} · ${t.hour}:${pad2(t.minute)}'
                               '${f.appVersion.isEmpty ? '' : ' · MyTrack ${f.appVersion}'}',
                               style: ts(15, c: n400),
                             ),
@@ -598,7 +598,7 @@ class _RestorePageState extends State<RestorePage> {
               child: Column(
                 children: [
                   Primary(
-                    busy ? 'Restoring…' : 'Replace ${picked.length} module${picked.length == 1 ? '' : 's'}…',
+                    busy ? 'Restoring…' : 'Replace ${plural(picked.length, 'module')}…',
                     color: fail,
                     onTap: picked.isEmpty || busy ? null : _replace,
                   ),

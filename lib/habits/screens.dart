@@ -7,9 +7,8 @@ import '../core/format.dart';
 import '../core/ph.dart';
 import '../core/theme.dart';
 import '../core/widgets.dart';
-
+import 'icons.dart';
 import 'logic.dart';
-import 'tabs.dart';
 import 'store.dart';
 
 void openDetail(BuildContext context, int id) => Navigator.push(context, MaterialPageRoute(builder: (_) => Detail(id)));
@@ -71,7 +70,7 @@ class Detail extends StatelessWidget {
                     spacing: 12,
                     children: [
                       Text('History', style: ts(20, w: w8, ls: -0.01)),
-                      Text('$n slip${n == 1 ? '' : 's'}, ${v.streak} in a row', style: ts(16, w: w6)),
+                      Text('${plural(n, 'slip')}, ${v.streak} in a row', style: ts(16, w: w6)),
                     ],
                   ),
                   const SizedBox(height: 10),
@@ -91,22 +90,13 @@ class Detail extends StatelessWidget {
 }
 
 Future<void> deleteHabit(BuildContext context, Habit h) async {
-  final ok = await showDialog<bool>(
-    context: context,
-    builder: (c) => AlertDialog(
-      title: Text('Delete ${h.name}?'),
-      content: const Text('The habit and all its gaps are deleted. This cannot be undone.'),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
-        TextButton(
-          onPressed: () => Navigator.pop(c, true),
-          style: TextButton.styleFrom(foregroundColor: fail),
-          child: const Text('Delete'),
-        ),
-      ],
-    ),
+  final ok = await confirm(
+    context,
+    'Delete ${h.name}?',
+    'The habit and all its gaps are deleted. This cannot be undone.',
+    'Delete',
   );
-  if (ok != true || !context.mounted) return;
+  if (!ok || !context.mounted) return;
   Navigator.pop(context);
   await store.deleteHabit(h.id);
 }
@@ -246,7 +236,7 @@ Future<void> logSlip(BuildContext context, int id) async {
                     ],
                   ),
                   const SizedBox(height: 12),
-                  _Input(note, 'Add a note', fill: bg),
+                  Input(note, 'Add a note', fill: bg),
                   const SizedBox(height: 18),
                   Row(
                     spacing: 8,
@@ -389,7 +379,7 @@ class _AddHabitState extends State<AddHabit> {
                     padding: const EdgeInsets.only(bottom: 6),
                     child: Text('What do you want to do less?', style: ts(17, w: w7)),
                   ),
-                  _Input(name, 'e.g. Nail biting', fill: surface, autofocus: true),
+                  Input(name, 'e.g. Nail biting', autofocus: true),
                   label('Icon', 20),
                   GridView.count(
                     crossAxisCount: 6,
@@ -433,36 +423,6 @@ class _AddHabitState extends State<AddHabit> {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _Input extends StatelessWidget {
-  const _Input(this.c, this.hint, {required this.fill, this.autofocus = false});
-  final TextEditingController c;
-  final String hint;
-  final Color fill;
-  final bool autofocus;
-  @override
-  Widget build(BuildContext context) {
-    OutlineInputBorder edge(Color c) => OutlineInputBorder(
-      borderRadius: BorderRadius.circular(18),
-      borderSide: BorderSide(color: c, width: 2),
-    );
-    return TextField(
-      controller: c,
-      autofocus: autofocus,
-      textCapitalization: TextCapitalization.sentences,
-      style: ts(17, c: text),
-      decoration: InputDecoration(
-        hintText: hint,
-        hintStyle: ts(17, c: n500),
-        filled: true,
-        fillColor: fill,
-        contentPadding: const EdgeInsets.all(16),
-        enabledBorder: edge(n800),
-        focusedBorder: edge(lilac.bright),
       ),
     );
   }

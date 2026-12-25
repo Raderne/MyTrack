@@ -27,6 +27,17 @@ class WidgetsTest {
         assertEquals(2, h.streak(6 * 24 * 3_600_000L))
     }
 
+    // The quick widget says what the app says (HabitView.statusText in lib/habits/logic.dart).
+    @Test fun statusUsesTheAppsWords() {
+        fun h(target: Long?, label: String) = Habit(1, "nail", 0, last = 0, target = target, base = 0, label = label)
+        val hour = 3_600_000L
+        assertEquals("First gap, this sets the bar", h(null, "Best").statusText(hour))
+        assertEquals("1h 00m to a new best", h(2 * hour, "Best").statusText(hour))
+        assertEquals("1h 00m to beat your last", h(2 * hour, "Last").statusText(hour))
+        assertEquals("1h 00m past your best", h(2 * hour, "Best").statusText(3 * hour))
+        assertEquals("1h 00m past your last gap", h(2 * hour, "Last").statusText(3 * hour))
+    }
+
     // A bar beaten mid-minute redraws the widget then, not at the next minute.
     @Test fun widgetRedrawsTheMomentABarIsBeaten() {
         val h = Habit(1, "nail", 0, last = 10_000, target = 73_000, base = 1, label = "Last")

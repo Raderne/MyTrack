@@ -9,9 +9,9 @@ import '../core/ph.dart';
 import '../core/system.dart';
 import '../core/theme.dart';
 import '../core/widgets.dart';
+import 'icons.dart';
 import 'logic.dart';
 import 'store.dart';
-import 'tabs.dart' show areaIcon;
 
 /// Runs break [at] (its slot time, or now for an unscheduled one) with [moves].
 void startBreak(BuildContext context, int at, List<Move> moves) => moves.isEmpty
@@ -202,25 +202,7 @@ class _BreakRunState extends State<BreakRun> {
                         ? Primary('Start now', icon: PhFill.play, onTap: _next)
                         : Primary(i < ms.length - 1 ? 'Done, next move' : 'Finish break', icon: Ph.check, onTap: _next),
                     const SizedBox(height: 10),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Primary(
-                            'Snooze 10 min',
-                            h: 52,
-                            fs: 16,
-                            color: text,
-                            onTap: () {
-                              _leave(snoozeBreak);
-                            },
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Primary('Skip break', h: 52, fs: 16, color: fail, onTap: () => _leave(skipBreak)),
-                        ),
-                      ],
-                    ),
+                    _SnoozeSkip('Skip break', onSnooze: () => _leave(snoozeBreak), onSkip: () => _leave(skipBreak)),
                   ],
                 ),
               ),
@@ -230,6 +212,25 @@ class _BreakRunState extends State<BreakRun> {
       ),
     );
   }
+}
+
+/// The two quiet ways out of a break, side by side.
+class _SnoozeSkip extends StatelessWidget {
+  const _SnoozeSkip(this.skip, {required this.onSnooze, required this.onSkip});
+  final String skip;
+  final VoidCallback onSnooze, onSkip;
+  @override
+  Widget build(BuildContext context) => Row(
+    spacing: 10,
+    children: [
+      Expanded(
+        child: Primary('Snooze 10 min', h: 52, fs: 16, color: text, onTap: onSnooze),
+      ),
+      Expanded(
+        child: Primary(skip, h: 52, fs: 16, color: fail, onTap: onSkip),
+      ),
+    ],
+  );
 }
 
 /// What a firing reminder opens: full screen, over the lock screen while it's up.
@@ -290,28 +291,10 @@ class _ReminderState extends State<Reminder> {
                   child: _StartRing(ms, onTap: ms.isEmpty ? null : () => _then((c) => startBreak(c, widget.at, ms))),
                 ),
               ),
-              Row(
-                children: [
-                  Expanded(
-                    child: Primary(
-                      'Snooze 10 min',
-                      h: 52,
-                      fs: 16,
-                      color: text,
-                      onTap: () => _then((c) => snoozeBreak(c, widget.at)),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Primary(
-                      'Skip this one',
-                      h: 52,
-                      fs: 16,
-                      color: fail,
-                      onTap: () => _then((c) => skipBreak(c, widget.at)),
-                    ),
-                  ),
-                ],
+              _SnoozeSkip(
+                'Skip this one',
+                onSnooze: () => _then((c) => snoozeBreak(c, widget.at)),
+                onSkip: () => _then((c) => skipBreak(c, widget.at)),
               ),
             ],
           ),
@@ -415,43 +398,19 @@ class _MoveEditState extends State<MoveEdit> {
     super.dispose();
   }
 
-  InputDecoration _box(String hint) => InputDecoration(
-    hintText: hint,
-    hintStyle: ts(17, c: n500),
-    filled: true,
-    fillColor: surface,
-    contentPadding: const EdgeInsets.all(16),
-    enabledBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(18),
-      borderSide: const BorderSide(color: n800, width: 2),
-    ),
-    focusedBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(18),
-      borderSide: BorderSide(color: orange.bright, width: 2),
-    ),
-  );
-
   Future<void> _save() async {
     await desk.saveMove(m.copy(name: name.text.trim(), how: how.text.trim()));
     if (mounted) Navigator.pop(context);
   }
 
   Future<void> _delete() async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: Text('Delete ${m.name}?'),
-        content: Text('It leaves your rotation for good. Breaks you already took keep their time.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
-          TextButton(
-            onPressed: () => Navigator.pop(c, true),
-            child: const Text('Delete', style: TextStyle(color: fail)),
-          ),
-        ],
-      ),
+    final ok = await confirm(
+      context,
+      'Delete ${m.name}?',
+      'It leaves your rotation for good. Breaks you already took keep their time.',
+      'Delete',
     );
-    if (ok != true) return;
+    if (!ok) return;
     await desk.deleteMove(m.id);
     if (mounted) Navigator.pop(context);
   }
@@ -473,13 +432,7 @@ class _MoveEditState extends State<MoveEdit> {
                 padding: const EdgeInsets.fromLTRB(24, 4, 24, 20),
                 children: [
                   label('Name'),
-                  TextField(
-                    controller: name,
-                    style: ts(17),
-                    textCapitalization: TextCapitalization.sentences,
-                    decoration: _box('e.g. Wall sit'),
-                    onChanged: (_) => setState(() {}),
-                  ),
+                  Input(name, 'e.g. Wall sit', onChanged: (_) => setState(() {})),
                   label('Body area'),
                   Wrap(
                     spacing: 8,
@@ -534,30 +487,15 @@ class _MoveEditState extends State<MoveEdit> {
                     ),
                   ),
                   label('How to do it'),
-                  TextField(
-                    controller: how,
-                    style: ts(17, h: 1.45),
-                    minLines: 3,
-                    maxLines: 6,
-                    textCapitalization: TextCapitalization.sentences,
-                    decoration: _box('A line or two the break screen shows'),
-                  ),
+                  Input(how, 'A line or two the break screen shows', minLines: 3, maxLines: 6),
                   const SizedBox(height: 14),
                   Card2(
-                    onTap: () => setState(() => m = m.copy(on: !m.on)),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text('In rotation', style: ts(17, w: w7)),
-                              Text('Off keeps it here without picking it for breaks', style: ts(15, c: n500)),
-                            ],
-                          ),
-                        ),
-                        Toggle(m.on),
-                      ],
+                    pad: const EdgeInsets.symmetric(horizontal: 16),
+                    child: ToggleRow(
+                      'In rotation',
+                      'Off keeps it here without picking it for breaks',
+                      on: m.on,
+                      onTap: () => setState(() => m = m.copy(on: !m.on)),
                     ),
                   ),
                 ],

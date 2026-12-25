@@ -1,8 +1,7 @@
-// Desk Breaks' outside effects: its reminders, all inside breakIds. Rebuilt from scratch on every change.
+// Desk Breaks' outside effects: its reminders, all inside breakIds. A change touches only the reminders it affects.
 import 'dart:ui' show Color;
 
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
-import 'package:timezone/timezone.dart' as tz;
 
 import '../core/system.dart';
 import 'logic.dart';
@@ -80,28 +79,16 @@ Future<void> syncBreaks(Desk d) async {
   if (!systemReady) return;
   final p = d.prefs, vibrate = p['vibrate'] == 1, fullScreen = p['fullScreen'] == 1;
   final details = _details(vibrate: vibrate, fullScreen: fullScreen);
-  final exact = await android?.canScheduleExactNotifications() ?? false;
-  final mode = exact ? AndroidScheduleMode.exactAllowWhileIdle : AndroidScheduleMode.inexactAllowWhileIdle;
   await syncRange(breakIds, [
     for (final b in planBreaks(d, DateTime.now().millisecondsSinceEpoch))
-      // The #fragment carries what the plugin doesn't report back (time, channel, full screen, exactness, t: expires);
-      // links ignore it.
-      if ('mytrack://break?at=${b.slot}#${b.when}.${vibrate ? 1 : 0}${fullScreen ? 1 : 0}${exact ? 1 : 0}t'
-          case final payload)
-        (
-          id: b.id,
-          title: b.title,
-          body: b.body,
-          payload: payload,
-          schedule: () => notes.zonedSchedule(
-            id: b.id,
-            scheduledDate: tz.TZDateTime.fromMillisecondsSinceEpoch(tz.UTC, b.when),
-            notificationDetails: details,
-            androidScheduleMode: mode,
-            title: b.title,
-            body: b.body,
-            payload: payload,
-          ),
-        ),
+      (
+        id: b.id,
+        when: b.when,
+        title: b.title,
+        body: b.body,
+        link: 'mytrack://break?at=${b.slot}',
+        tag: '${vibrate ? 1 : 0}${fullScreen ? 1 : 0}',
+        details: details,
+      ),
   ]);
 }

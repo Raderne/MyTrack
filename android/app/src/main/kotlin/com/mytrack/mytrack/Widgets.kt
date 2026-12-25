@@ -51,10 +51,11 @@ class Habit(val id: Int, val name: String, val icon: Int, val last: Long, val ta
         beat(now) -> "Beaten ✓"
         else -> "${fmt(target - el(now))} to go"
     }
+    /** Same words as HabitView.statusText in lib/habits/logic.dart. */
     fun statusText(now: Long) = when {
-        target == null -> "First interval — this sets the bar"
-        beat(now) -> "Beaten by ${fmt(el(now) - target)} — keep going"
-        else -> "${fmt(target - el(now))} left or it's a fail"
+        target == null -> "First gap, this sets the bar"
+        beat(now) -> "${fmt(el(now) - target)} past your ${if (label == "Best") "best" else "last gap"}"
+        else -> "${fmt(target - el(now))} to ${if (label == "Best") "a new best" else "beat your last"}"
     }
     fun targetText() = if (target == null) "—" else "$label ${fmt(target)}"
 }
@@ -120,13 +121,13 @@ private fun link(ctx: Context, action: String, id: Int): PendingIntent =
     HomeWidgetLaunchIntent.getActivity(ctx, MainActivity::class.java, Uri.parse("mytrack://$action?id=$id"))
 
 /** Elapsed time: live seconds (Chronometer) under an hour when enabled, minute-refreshed text otherwise. */
-private fun elapsed(v: RemoteViews, textId: Int, chronoId: Int, h: Habit, now: Long, seconds: Boolean, short: Boolean) {
+private fun elapsed(v: RemoteViews, textId: Int, chronoId: Int, h: Habit, now: Long, seconds: Boolean) {
     val el = h.el(now)
     val live = seconds && el < HOUR
     v.setViewVisibility(textId, if (live) View.GONE else View.VISIBLE)
     v.setViewVisibility(chronoId, if (live) View.VISIBLE else View.GONE)
     if (live) v.setChronometer(chronoId, SystemClock.elapsedRealtime() - el, null, true)
-    else v.setTextViewText(textId, if (short && el < HOUR) "${el / MINUTE}m" else fmt(el))
+    else v.setTextViewText(textId, if (el < HOUR) "${el / MINUTE}m" else fmt(el))
 }
 
 /** The habit a single-habit widget shows: the one picked for it, or the first habit if it was never
@@ -179,7 +180,7 @@ class RingWidget : MyTrackWidget() {
         h!!
         v.setImageViewBitmap(R.id.ring, ring(ctx, h.progress(now)))
         v.setImageViewBitmap(R.id.icon, glyph(ctx, h.icon, 16f, A300))
-        elapsed(v, R.id.time, R.id.chrono, h, now, s.seconds, short = true)
+        elapsed(v, R.id.time, R.id.chrono, h, now, s.seconds)
         v.setTextViewText(R.id.status, h.shortStatus(now))
         v.setTextColor(R.id.status, h.color(now))
         v.setOnClickPendingIntent(R.id.body, link(ctx, "open", h.id))
@@ -191,14 +192,14 @@ class StreakWidget : MyTrackWidget() {
     override val layout = R.layout.widget_streak
     override fun fill(ctx: Context, v: RemoteViews, s: WidgetState, h: Habit?, now: Long) {
         h!!
-        // Rose while there's still a bar to beat (the app's "left or it's a fail" color), indigo once it's beaten.
+        // Rose while there's still a bar to beat ("… to go"), indigo once it's beaten.
         val toGo = h.target != null && !h.beat(now)
         v.setInt(R.id.root, "setBackgroundResource", if (toGo) R.drawable.w_rose else R.drawable.w_section)
         v.setImageViewBitmap(R.id.flame, glyph(ctx, FLAME, 30f, if (toGo) FAIL else 0xFFE7E5FE.toInt(), fill = true))
         v.setTextViewText(R.id.streak, "${h.streak(now)}")
         v.setTextViewText(R.id.status, h.shortStatus(now))
         v.setTextColor(R.id.status, h.color(now))
-        elapsed(v, R.id.time, R.id.chrono, h, now, s.seconds, short = true)
+        elapsed(v, R.id.time, R.id.chrono, h, now, s.seconds)
         v.setTextViewText(R.id.name, h.name)
         v.setOnClickPendingIntent(R.id.body, link(ctx, "open", h.id))
     }
@@ -211,7 +212,7 @@ class QuickWidget : MyTrackWidget() {
         h!!
         v.setImageViewBitmap(R.id.icon, glyph(ctx, h.icon, 14f, A300))
         v.setTextViewText(R.id.name, "${h.name} · since last slip")
-        elapsed(v, R.id.time, R.id.chrono, h, now, s.seconds, short = true)
+        elapsed(v, R.id.time, R.id.chrono, h, now, s.seconds)
         v.setImageViewBitmap(R.id.log, glyph(ctx, HAND_PALM, 20f, A300))
         v.setProgressBar(R.id.bar, 1000, h.progress(now), false)
         v.setTextViewText(R.id.status, h.statusText(now))
@@ -233,7 +234,7 @@ class ListWidget : MyTrackWidget() {
             val r = RemoteViews(ctx.packageName, R.layout.widget_row)
             r.setImageViewBitmap(R.id.icon, glyph(ctx, x.icon, 13f, A300))
             r.setTextViewText(R.id.name, x.name)
-            elapsed(r, R.id.time, R.id.chrono, x, now, s.seconds, short = true)
+            elapsed(r, R.id.time, R.id.chrono, x, now, s.seconds)
             r.setProgressBar(R.id.bar, 1000, x.progress(now), false)
             r.setTextViewText(R.id.status, x.shortStatus(now))
             r.setTextColor(R.id.status, x.color(now))
